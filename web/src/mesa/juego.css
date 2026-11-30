@@ -257,3 +257,4 @@ button:disabled:hover { transform: none; }
   white-space: nowrap;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
+.tapada { perspective: 600px; }

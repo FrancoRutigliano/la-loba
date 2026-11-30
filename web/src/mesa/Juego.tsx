@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
-import { Banderines, Cartel, centro, Corte, Entra, FondoPueblo, Vuelos, type Origen, type Punto, type Vuelo } from "./animacion";
+import { Banderines, Cartel, centro, Corte, Entra, FondoPueblo, Tapada, Vuelos, type Origen, type Punto, type Vuelo } from "./animacion";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
@@ -26,6 +26,7 @@ const punto = (ang: number, rx: number, ry: number) => ({ left: `${50 + rx * Mat
 
 const PAUSA_CORTE = 750; // ms del ritual del corte antes de repartir
 const PASO_REPARTO = 45; // ms entre carta y carta al repartir
+const PAUSA_FIN = 1700; // ms para ver la tapada antes de los puntos
 
 interface Props {
   e: Estado;
@@ -42,11 +43,13 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const puedoRobar = miTurno && e.fase === "robar";
   const puedoJugar = miTurno && e.fase === "jugar";
   const meTocaCortar = e.fase === "corte" && e.corta === yo;
+  const enFin = e.fase === "fin_mano" || e.fase === "fin_partida";
 
   const [sel, setSel] = useState<number[]>([]);
   const [pozoSel, setPozoSel] = useState(false);
   const [orden, setOrden] = useState<number[]>([]);
   const [verPlanilla, setVerPlanilla] = useState(false);
+  const [verFin, setVerFin] = useState(enFin);
   const [ahora, setAhora] = useState(() => Date.now());
   const [burbujas, setBurbujas] = useState<Record<number, string>>({});
   const [sobre, setSobre] = useState<string | null>(null);
@@ -89,6 +92,16 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     });
     rectsMano.current = m;
   });
+
+  // Los puntos aparecen después de ver cómo se tapa el pozo.
+  useEffect(() => {
+    if (!enFin) {
+      setVerFin(false);
+      return;
+    }
+    const t = setTimeout(() => setVerFin(true), PAUSA_FIN);
+    return () => clearTimeout(t);
+  }, [enFin]);
 
   useEffect(() => {
     if (!reaccion) return;
@@ -196,6 +209,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const segs = e.vence ? Math.max(0, Math.ceil((e.vence - ahora) / 1000)) : null;
   const actua = e.fase === "corte" ? e.corta : e.turno;
   const pasar = puedoJugar ? detectarJugada(mano) : null;
+  const tapado = enFin && e.ganadorMano >= 0 && e.pozo;
 
   const limpiar = () => {
     setSel([]);
@@ -402,7 +416,9 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
           </div>
           <div className="pila">
             <div ref={pozoRef} className={`pozo${sobre === "pozo" ? " destino" : ""}`} onDragOver={permitir("pozo")} onDragLeave={() => setSobre(null)} onDrop={soltarEnPozo}>
-              {e.pozo ? (
+              {tapado ? (
+                <Tapada key={`t${e.pozo!.id}`} c={e.pozo!} animar={animar && ev?.tipo === "tapo"} origen={{ desde: () => origenMesa(e.pozo!.id) }} />
+              ) : e.pozo ? (
                 <Entra key={e.pozo.id} origen={origenPozo(e.pozo)}>
                   <Carta
                     c={e.pozo}
@@ -481,7 +497,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
       {corte?.exacto && <Banderines key={`b${corte.seq}`} />}
       <Cartel texto={cartel} />
       {verPlanilla && <Planilla e={e} cerrar={() => setVerPlanilla(false)} />}
-      {(e.fase === "fin_mano" || e.fase === "fin_partida") && <FinMano e={e} send={send} />}
+      {enFin && verFin && <FinMano e={e} send={send} />}
     </div>
   );
 }

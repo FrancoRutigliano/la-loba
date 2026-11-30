@@ -151,6 +151,42 @@ export function Cartel({ texto }: { texto: string | null }) {
   );
 }
 
+/** La última carta: llega al pozo y se da vuelta, boca abajo. */
+export function Tapada({ c, origen, animar }: { c: Card; origen?: Origen; animar: boolean }) {
+  const [scope, animate] = useAnimate<HTMLDivElement>();
+  const [dorso, setDorso] = useState(!animar);
+  const quieto = useReducedMotion();
+
+  useLayoutEffect(() => {
+    if (!animar) return;
+    if (quieto) {
+      setDorso(true);
+      return;
+    }
+    let vivo = true;
+    const el = scope.current;
+    (async () => {
+      const p = origen?.desde();
+      const yo = centro(el);
+      if (p && yo) await animate(el, { x: [p.x - yo.x, 0], y: [p.y - yo.y, 0] }, { duration: 0.45, ease: "easeOut" });
+      await animate(el, { rotateY: [0, 90] }, { duration: 0.22 });
+      if (!vivo) return;
+      setDorso(true);
+      await animate(el, { rotateY: [90, 0] }, { duration: 0.22 });
+    })();
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div ref={scope} className="anim tapada">
+      {dorso ? <Dorso /> : <Carta c={c} />}
+    </div>
+  );
+}
+
 /** El pueblo de noche, dibujado a mano, de fondo detrás de la mesa. */
 export function FondoPueblo() {
   const ref = useRef<HTMLCanvasElement>(null);
