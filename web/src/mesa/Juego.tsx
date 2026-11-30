@@ -1,0 +1,163 @@
+import { useEffect, useState, type MouseEvent } from "react";
+import type { Card } from "../protocol/game";
+import type { Estado, ReaccionEnviada } from "../protocol/types";
+import { Carta, Dorso } from "./Carta";
+
+type Send = (type: string, data?: unknown) => void;
+
+// Asientos en óvalo: vos abajo y el resto en el orden en que se juega
+// (en contra de las agujas del reloj: el que sigue queda a tu derecha).
+const angulo = (k: number, n: number) => ((90 - (k * 360) / n) * Math.PI) / 180;
+const punto = (ang: number, rx: number, ry: number) => ({ left: `${50 + rx * Math.cos(ang)}%`, top: `${47 + ry * Math.sin(ang)}%` });
+
+interface Props {
+  e: Estado;
+  send: Send;
+  reaccion: ReaccionEnviada | null;
+  avisar: (m: string) => void;
+  conectado: boolean;
+}
+
+export default function Juego({ e, send, conectado }: Props) {
+  const yo = e.asiento;
+  const n = e.jugadores.length;
+  const miTurno = e.turno === yo;
+  const puedoRobar = miTurno && e.fase === "robar";
+  const puedoJugar = miTurno && e.fase === "jugar";
+  const meTocaCortar = e.fase === "corte" && e.corta === yo;
+
+  const [sel, setSel] = useState<number[]>([]);
+  const [orden, setOrden] = useState<number[]>([]);
+
+  // Tu orden de la mano se respeta; las cartas nuevas van al final.
+  useEffect(() => {
+    const ids = e.tuMano.map((c) => c.id);
+    setOrden((prev) => [...prev.filter((id) => ids.includes(id)), ...ids.filter((id) => !prev.includes(id))]);
+    setSel((s) => s.filter((id) => ids.includes(id)));
+  }, [e.tuMano]);
+
+  const porId = new Map(e.tuMano.map((c) => [c.id, c]));
+  const mano = orden.map((id) => porId.get(id)).filter((c): c is Card => !!c);
+  const elegidas = sel.map((id) => porId.get(id)).filter((c): c is Card => !!c);
+  const nombre = (i: number) => e.jugadores[i]?.nombre ?? "?";
+  const actua = e.fase === "corte" ? e.corta : e.turno;
+
+  const limpiar = () => {
+    setSel([]);
+  };
+  const toggle = (id: number) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  const tirar = (id: number) => {
+    send("descartar", { carta: id });
+    limpiar();
+  };
+
+  const clickMazo = (ev: MouseEvent) => {
+    if (meTocaCortar) {
+      const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+      send("cortar", { pos: (ev.clientX - r.left) / r.width });
+    } else if (puedoRobar) {
+      send("robar_mazo");
+      limpiar();
+    }
+  };
+
+  let indicacion = "";
+  if (e.fase === "corte") indicacion = meTocaCortar ? "Te toca cortar: hacé clic en el mazo, donde quieras." : `Corta ${nombre(e.corta)}…`;
+  else if (e.fase === "robar") indicacion = miTurno ? "Robá del mazo, o tocá la carta del pozo si la vas a usar en una jugada." : `Juega ${nombre(e.turno)}.`;
+  else if (e.fase === "jugar") indicacion = miTurno ? "Bajá, arrastrá cartas a una jugada para sopar, y terminá tirando una al pozo." : `Juega ${nombre(e.turno)}.`;
+
+  return (
+    <div className="juego">
+      <header className="barra">
+        <div>
+          <b>Mesa {e.codigo}</b> · Mano {e.mano}
+          {!conectado && <span className="alerta"> · reconectando…</span>}
+        </div>
+        <div className="indicacion" aria-live="polite">
+          {e.ultimoCorte?.exact && e.fase !== "corte" && e.planilla.length === e.mano && <b>¡{nombre(e.ultimoCorte.player)} cortó justo! −30 · </b>}
+          {indicacion}
+        </div>
+      </header>
+
+      <div className="tapete-zona">
+        <div className="tapete" />
+
+        {e.jugadores.map((j, i) => {
+          if (i === yo) return null;
+          const ang = angulo((i - yo + n) % n, n);
+          return (
+            <div key={i} className={`asiento${actua === i ? " turno" : ""}${j.afuera ? " afuera" : ""}`} style={punto(ang, 42, 36)}>
+              <div className="asiento-nombre">{j.nombre}</div>
+              <div className="asiento-datos">{j.puntos} pts · {j.cartas} cartas</div>
+              <div className="abanico" aria-hidden="true">
+                {Array.from({ length: Math.min(j.cartas, 10) }, (_, x) => <Dorso key={x} />)}
+              </div>
+              <div className="insignias">
+                {e.reparte === i && <span>reparte</span>}
+                {e.fase === "corte" && e.corta === i && <span>corta</span>}
+                {!j.conectado && <span className="gris">desconectado</span>}
+                {j.afuera && <span>afuera</span>}
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="centro">
+          <div className="pila">
+            {meTocaCortar ? (
+              <div className="mazo-corte" onClick={clickMazo} title="Hacé clic donde quieras cortar">
+                {Array.from({ length: 16 }, (_, x) => <Dorso key={x} />)}
+              </div>
+            ) : (
+              <div className={`mazo${puedoRobar ? " listo" : ""}`} onClick={puedoRobar ? clickMazo : undefined} title={puedoRobar ? "Robar del mazo" : undefined}>
+                {e.mazoCartas > 0 && <><Dorso /><Dorso /><Dorso /></>}
+              </div>
+            )}
+            <span className="etiqueta">Mazo · {e.mazoCartas}</span>
+          </div>
+          <div className="pila">
+            <div className="pozo">
+              {e.pozo ? (
+                <Carta
+                  c={e.pozo}
+                />
+              ) : (
+                <div className="hueco">Pozo</div>
+              )}
+            </div>
+            <span className="etiqueta">Pozo · {e.pozoCartas}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mano-zona">
+        <div className="yo">
+          <div className={`asiento yo-placa${actua === yo ? " turno" : ""}`}>
+            <div className="asiento-nombre">{nombre(yo)}</div>
+            <div className="asiento-datos">{e.jugadores[yo]?.puntos ?? 0} pts{e.reparte === yo ? " · reparte" : ""}</div>
+          </div>
+        </div>
+
+        <div className="mano">
+          {mano.map((c) => (
+            <Carta
+              key={c.id}
+              c={c}
+              sel={sel.includes(c.id)}
+              onClick={() => toggle(c.id)}
+            />
+          ))}
+        </div>
+
+        <div className="acciones">
+          {puedoJugar && (
+            <button type="button" disabled={elegidas.length !== 1} onClick={() => tirar(elegidas[0].id)}>Tirar al pozo</button>
+          )}
+          {sel.length > 0 && <button type="button" className="link" onClick={limpiar}>Soltar</button>}
+        </div>
+      </div>
+
+    </div>
+  );
+}

@@ -48,6 +48,89 @@
   .carta { transition: transform 0.15s ease, box-shadow 0.15s ease; }
 }
 
+/* ---------- Pantalla de juego ---------- */
+.juego {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: radial-gradient(ellipse at 50% 40%, #1d2747, #0e1428 70%);
+  overflow: hidden;
+}
+.barra { display: flex; align-items: center; gap: 16px; padding: 10px 24px; font-size: 18px; }
+.barra button { font-size: 17px; padding: 5px 14px; }
+.indicacion { flex: 1; text-align: center; color: var(--lamp); }
+.alerta { color: #ff9a8b; }
+
+.tapete-zona { position: relative; min-height: 0; }
+.tapete {
+  position: absolute;
+  inset: 8% 8% 1%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 45%, #2f6a50, #1c4334 75%);
+  border: 14px solid #6b4a2e;
+  box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.55), 0 20px 40px rgba(0, 0, 0, 0.5);
+}
+
+.asiento {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  background: var(--chalkboard);
+  border: 3px solid var(--chalkboard-edge);
+  border-radius: 6px;
+  padding: 6px 14px 8px;
+  min-width: 150px;
+  text-align: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+.asiento.turno { border-color: var(--lamp); box-shadow: 0 0 0 2px var(--lamp), 0 0 26px rgba(255, 207, 107, 0.45); }
+.asiento.afuera { opacity: 0.5; }
+.asiento.afuera .asiento-nombre { text-decoration: line-through; }
+.asiento-nombre { font-family: var(--font-sign); font-size: 30px; line-height: 1; }
+.asiento-datos { font-size: 15px; color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+.abanico { display: flex; justify-content: center; margin-top: 4px; }
+.abanico .carta { --w: 24px; --h: 36px; margin-left: -14px; border-width: 1.5px; box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.4), inset 0 0 0 2px #121a33; }
+.abanico .carta:first-child { margin-left: 0; }
+.insignias { display: flex; gap: 6px; justify-content: center; font-size: 13px; margin-top: 4px; }
+.insignias span { background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 0 8px; }
+.insignias .gris { color: #ff9a8b; }
+
+.centro { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; gap: 40px; align-items: flex-end; z-index: 2; }
+.pila { display: grid; justify-items: center; gap: 6px; }
+.pila .etiqueta { font-size: 15px; color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+.mazo { position: relative; width: 74px; height: 106px; }
+.mazo .carta { position: absolute; inset: 0; }
+.mazo .carta:nth-child(2) { transform: translate(3px, -3px); }
+.mazo .carta:nth-child(3) { transform: translate(6px, -6px); }
+.mazo.listo { cursor: pointer; }
+.mazo.listo .carta:last-child { box-shadow: 0 0 0 3px var(--lamp), 2px 3px 0 rgba(0, 0, 0, 0.45); }
+.mazo-corte { display: flex; cursor: crosshair; padding: 10px 14px; border-radius: 10px; box-shadow: 0 0 0 2px var(--lamp); }
+.mazo-corte .carta { margin-left: -50px; }
+.mazo-corte .carta:first-child { margin-left: 0; }
+.mazo-corte:hover { background: rgba(255, 207, 107, 0.1); }
+.pozo { min-width: 82px; min-height: 114px; border-radius: 10px; border: 2px dashed transparent; padding: 4px; }
+.pozo.destino { border-color: var(--lamp); background: rgba(255, 207, 107, 0.1); }
+.hueco { width: 74px; height: 106px; border: 2px dashed var(--chalk-soft); border-radius: 9px; display: grid; place-items: center; color: var(--chalk-soft); }
+
+/* ---------- Tu lugar ---------- */
+.mano-zona {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  gap: 16px;
+  align-items: end;
+  padding: 0 24px 16px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.3));
+}
+.yo { display: grid; gap: 8px; justify-items: start; }
+.asiento.yo-placa { position: relative; transform: none; }
+.ordenar { display: flex; gap: 6px; }
+.ordenar button, .acciones button { font-size: 16px; padding: 5px 12px; }
+.mano { display: flex; justify-content: center; align-items: flex-end; padding: 32px 30px 6px; min-height: 150px; }
+.mano .carta { margin-left: -14px; }
+.mano .carta:first-child { margin-left: 0; }
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-content: flex-end; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:disabled:hover { transform: none; }
 
 
 
