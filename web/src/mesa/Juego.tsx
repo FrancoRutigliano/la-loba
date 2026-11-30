@@ -28,6 +28,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   const meTocaCortar = e.fase === "corte" && e.corta === yo;
 
   const [sel, setSel] = useState<number[]>([]);
+  const [pozoSel, setPozoSel] = useState(false);
   const [orden, setOrden] = useState<number[]>([]);
 
   // Tu orden de la mano se respeta; las cartas nuevas van al final.
@@ -36,6 +37,9 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
     setOrden((prev) => [...prev.filter((id) => ids.includes(id)), ...ids.filter((id) => !prev.includes(id))]);
     setSel((s) => s.filter((id) => ids.includes(id)));
   }, [e.tuMano]);
+  useEffect(() => {
+    if (!puedoRobar) setPozoSel(false);
+  }, [puedoRobar]);
 
   const porId = new Map(e.tuMano.map((c) => [c.id, c]));
   const mano = orden.map((id) => porId.get(id)).filter((c): c is Card => !!c);
@@ -45,17 +49,19 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
 
   const limpiar = () => {
     setSel([]);
+    setPozoSel(false);
   };
   const enviar = (jugada: Play, conPozo: boolean) => {
     send(conPozo ? "levantar_pozo" : "jugar", { jugada });
     limpiar();
   };
+  const sumarPozo = (cs: Card[], usar: boolean) => (usar && e.pozo ? [...cs, e.pozo] : cs);
   const toggle = (id: number) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   const bajar = () => {
-    const j = detectarJugada(elegidas);
+    const j = detectarJugada(sumarPozo(elegidas, pozoSel));
     if (!j) return avisar("Con esas cartas no se arma una pata ni una escalera.");
-    enviar(j, false);
+    enviar(j, pozoSel);
   };
   const tirar = (id: number) => {
     send("descartar", { carta: id });
@@ -160,6 +166,9 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
               {e.pozo ? (
                 <Carta
                   c={e.pozo}
+                  sel={pozoSel}
+                  onClick={puedoRobar ? () => setPozoSel((v) => !v) : undefined}
+                  titulo={puedoRobar ? "Usar esta carta en una jugada" : undefined}
                 />
               ) : (
                 <div className="hueco">Pozo</div>
@@ -190,15 +199,15 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
         </div>
 
         <div className="acciones">
-          {puedoJugar && (
+          {(puedoJugar || (puedoRobar && pozoSel)) && (
             <button type="button" className="main" disabled={elegidas.length === 0} onClick={bajar}>
-              Bajar
+              {pozoSel ? "Bajar con la del pozo" : "Bajar"}
             </button>
           )}
           {puedoJugar && (
             <button type="button" disabled={elegidas.length !== 1} onClick={() => tirar(elegidas[0].id)}>Tirar al pozo</button>
           )}
-          {sel.length > 0 && <button type="button" className="link" onClick={limpiar}>Soltar</button>}
+          {(sel.length > 0 || pozoSel) && <button type="button" className="link" onClick={limpiar}>Soltar</button>}
         </div>
       </div>
 
