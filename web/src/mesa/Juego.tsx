@@ -49,6 +49,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   const elegidas = sel.map((id) => porId.get(id)).filter((c): c is Card => !!c);
   const nombre = (i: number) => e.jugadores[i]?.nombre ?? "?";
   const actua = e.fase === "corte" ? e.corta : e.turno;
+  const pasar = puedoJugar ? detectarJugada(mano) : null;
 
   const limpiar = () => {
     setSel([]);
@@ -311,6 +312,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
           {puedoJugar && (
             <button type="button" disabled={elegidas.length !== 1} onClick={() => tirar(elegidas[0].id)}>Tirar al pozo</button>
           )}
+          {pasar && <button type="button" onClick={() => send("pasar_sin_tirar", { jugadas: [pasar] })}>Pasar sin tirar</button>}
           {(sel.length > 0 || pozoSel) && <button type="button" className="link" onClick={limpiar}>Soltar</button>}
         </div>
       </div>
