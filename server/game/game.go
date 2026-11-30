@@ -10,7 +10,8 @@ const (
 	MinPlayers = 2
 	MaxPlayers = 6
 	HandSize   = 9
-	CutJitter  = 8 // margen al azar del corte online, en cartas
+	CutBonus   = -30 // premio por el corte exacto
+	CutJitter  = 8   // margen al azar del corte online, en cartas
 )
 
 // Phase is where the game stands. Turn says whose move it is.
@@ -39,14 +40,16 @@ type CutResult struct {
 
 // Game is a whole match, round after round, until one player is left.
 type Game struct {
-	Players []*Player  `json:"players"`
-	Dealer  int        `json:"dealer"`
-	Turn    int        `json:"turn"`
-	Phase   Phase      `json:"phase"`
-	Deck    []Card     `json:"-"` // el tope es el último
-	Pozo    []Card     `json:"-"` // el tope es el último
-	Round   int        `json:"round"`
-	LastCut *CutResult `json:"lastCut,omitempty"`
+	Players []*Player `json:"players"`
+	Dealer  int       `json:"dealer"`
+	Turn    int       `json:"turn"`
+	Phase   Phase     `json:"phase"`
+	Deck    []Card    `json:"-"` // el tope es el último
+	Pozo    []Card    `json:"-"` // el tope es el último
+	Round   int       `json:"round"`
+	// Planilla holds what each player scored in each round, cut bonus included.
+	Planilla [][]int    `json:"planilla"`
+	LastCut  *CutResult `json:"lastCut,omitempty"`
 
 	rng *rand.Rand
 }
@@ -91,7 +94,7 @@ func (g *Game) PozoTop() (Card, bool) {
 }
 
 // Cut takes the cutter's chosen point (0 = top, 1 = bottom), adds the random
-// margin and deals.
+// margin and deals. Cutting exactly 9 per player plus 1 earns −30 points.
 func (g *Game) Cut(player int, pos float64) (CutResult, error) {
 	if g.Phase != PhaseCut {
 		return CutResult{}, ErrWrongPhase
@@ -104,8 +107,12 @@ func (g *Game) Cut(player int, pos float64) (CutResult, error) {
 	size := int(math.Round(pos*float64(n))) + g.rng.IntN(2*CutJitter+1) - CutJitter
 	size = max(1, min(n-1, size))
 
-	res := CutResult{Player: player, Size: size}
+	res := CutResult{Player: player, Size: size, Exact: size == HandSize*g.ActivePlayers()+1}
 	g.Deck = append(slices.Clone(g.Deck[size:]), g.Deck[:size]...)
+	if res.Exact {
+		g.Players[player].Score += CutBonus
+		g.Planilla[len(g.Planilla)-1][player] += CutBonus
+	}
 
 	for range HandSize {
 		i := player
@@ -129,6 +136,7 @@ func (g *Game) startRound() {
 	for _, p := range g.Players {
 		p.Hand = nil
 	}
+	g.Planilla = append(g.Planilla, make([]int, len(g.Players)))
 	g.LastCut = nil
 	g.Turn = g.Cutter()
 	g.Phase = PhaseCut

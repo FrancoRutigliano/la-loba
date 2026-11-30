@@ -57,3 +57,32 @@ func TestCutAndDeal(t *testing.T) {
 		t.Fatalf("hay %d cartas, quería %d", len(seen), DeckSize)
 	}
 }
+
+func TestCutExact(t *testing.T) {
+	exact, normal := 0, 0
+	for seed := uint64(1); seed <= 400; seed++ {
+		g, _ := New([]string{"Ana", "Beto", "Caro"}, seed)
+		cutter := g.Cutter()
+		res, err := g.Cut(cutter, 28.0/DeckSize) // apunta justo a 9×3+1
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := 0
+		if res.Exact {
+			exact++
+			want = CutBonus
+			if res.Size != 28 {
+				t.Fatalf("corte exacto con %d cartas", res.Size)
+			}
+		} else {
+			normal++
+		}
+		if g.Players[cutter].Score != want || g.Planilla[0][cutter] != want {
+			t.Fatalf("puntaje %d, planilla %d, quería %d", g.Players[cutter].Score, g.Planilla[0][cutter], want)
+		}
+	}
+	// Apuntando al número justo, el margen al azar lo deja en ~1 de cada 17.
+	if exact == 0 || normal == 0 || exact > normal/4 {
+		t.Fatalf("exactos %d, normales %d: el margen al azar no está funcionando", exact, normal)
+	}
+}
