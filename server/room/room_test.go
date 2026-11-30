@@ -123,8 +123,8 @@ func TestManosOcultasYTurno(t *testing.T) {
 		if len(e.TuMano) != game.HandSize || e.Jugadores[0].Cartas != 9 || e.Jugadores[1].Cartas != 9 {
 			t.Fatalf("asiento %d: mano %d, cartas %+v", i, len(e.TuMano), e.Jugadores)
 		}
-		if e.Turno != cutter || e.Pozo == nil {
-			t.Fatalf("turno %d pozo %v", e.Turno, e.Pozo)
+		if e.Turno != cutter || e.Vence == 0 || e.Pozo == nil {
+			t.Fatalf("turno %d vence %d pozo %v", e.Turno, e.Vence, e.Pozo)
 		}
 	}
 	other := 1 - cutter
@@ -170,5 +170,18 @@ func TestReconexion(t *testing.T) {
 	r.Post(intruso, "unirse", raw(protocol.Unirse{Codigo: r.Code, Token: "inventado"}))
 	if msg := errorMsg(t, intruso); msg != errBadToken.Error() {
 		t.Fatalf("error = %q", msg)
+	}
+}
+
+func TestElTiempoJuegaSolo(t *testing.T) {
+	r, c, _ := sit(t, NewHub(60*time.Millisecond, time.Hour), "Ana", "Beto")
+	r.Post(c[0], "arrancar", nil)
+	// Nadie corta: corta la mesa sola.
+	e := until(t, c[0], func(e protocol.Estado) bool { return e.Fase == game.PhaseDraw })
+	first := e.Turno
+	// Nadie juega: roba y tira solo, y pasa el turno.
+	e = until(t, c[0], func(e protocol.Estado) bool { return e.Turno != first })
+	if e.Evento == nil || e.Evento.Tipo != "tiempo" || e.Jugadores[first].Cartas != 9 {
+		t.Fatalf("evento %+v, cartas %d", e.Evento, e.Jugadores[first].Cartas)
 	}
 }

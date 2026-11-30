@@ -3,8 +3,10 @@ package room
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	mrand "math/rand/v2"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"laloba/server/game"
@@ -53,6 +55,10 @@ type Room struct {
 	game  *game.Game
 	event *protocol.Evento
 	rng   *mrand.Rand
+
+	timer    *time.Timer
+	deadline time.Time
+	turnKey  string
 }
 
 func newRoom(code string, hub *Hub) *Room {
@@ -77,9 +83,16 @@ func (r *Room) Post(c Conn, typ string, data json.RawMessage) bool {
 
 func (r *Room) run() {
 	for {
+		var timeout <-chan time.Time
+		if r.timer != nil {
+			timeout = r.timer.C
+		}
 		select {
 		case a := <-r.actions:
 			r.handle(a)
+		case <-timeout:
+			r.timer = nil
+			r.autoplay()
 		}
 	}
 }
@@ -103,6 +116,7 @@ func (r *Room) handle(a action) {
 			sendError(a.conn, err)
 			return
 		}
+		r.updateTimer()
 		r.broadcast()
 	}
 }
@@ -258,8 +272,70 @@ func (r *Room) newGame(by int) error {
 		return err
 	}
 	r.game = g
+	r.turnKey = ""
 	r.event = &protocol.Evento{Tipo: "arranco", Asiento: by}
 	return nil
+}
+
+// autoplay plays for whoever ran out of time: cut anywhere, or draw and
+// throw back the card just drawn.
+func (r *Room) autoplay() {
+	g := r.game
+	if g == nil {
+		return
+	}
+	switch g.Phase {
+	case game.PhaseCut:
+		cutter := g.Cutter()
+		res, _ := g.Cut(cutter, r.rng.Float64())
+		r.event = &protocol.Evento{Tipo: "corte", Asiento: cutter, Exacto: res.Exact}
+	case game.PhaseDraw, game.PhasePlay:
+		who := g.Turn
+		if g.Phase == game.PhaseDraw {
+			_ = g.DrawDeck(who)
+		}
+		if g.Phase == game.PhasePlay {
+			hand := g.Players[who].Hand
+			last := hand[len(hand)-1]
+			_ = g.Discard(who, last.ID)
+			r.event = &protocol.Evento{Tipo: "tiempo", Asiento: who, Carta: &last}
+		}
+	default:
+		return
+	}
+	r.updateTimer()
+	r.broadcast()
+}
+
+// updateTimer restarts the clock only when the player who must act changes,
+// so drawing and then laying down share the same 60 seconds.
+func (r *Room) updateTimer() {
+	g := r.game
+	if g == nil || g.Phase == game.PhaseRoundOver || g.Phase == game.PhaseGameOver {
+		r.stopTimer()
+		r.turnKey = ""
+		return
+	}
+	who := g.Turn
+	if g.Phase == game.PhaseCut {
+		who = g.Cutter()
+	}
+	key := fmt.Sprintf("%d/%d/%t", g.Round, who, g.Phase == game.PhaseCut)
+	if key == r.turnKey {
+		return
+	}
+	r.turnKey = key
+	r.stopTimer()
+	r.deadline = time.Now().Add(r.hub.turnTimeout)
+	r.timer = time.NewTimer(r.hub.turnTimeout)
+}
+
+func (r *Room) stopTimer() {
+	if r.timer != nil {
+		r.timer.Stop()
+		r.timer = nil
+	}
+	r.deadline = time.Time{}
 }
 
 func (r *Room) view(i int) protocol.Estado {
@@ -301,6 +377,9 @@ func (r *Room) view(i int) protocol.Estado {
 	v.Planilla = g.Planilla
 	v.UltimoCorte = g.LastCut
 	v.GanadorMano, v.Ganador = g.RoundWinner, g.Winner
+	if !r.deadline.IsZero() {
+		v.Vence = r.deadline.UnixMilli()
+	}
 	if g.Phase == game.PhaseRoundOver || g.Phase == game.PhaseGameOver {
 		for _, p := range g.Players {
 			v.ManosFinales = append(v.ManosFinales, append([]game.Card{}, p.Hand...))
