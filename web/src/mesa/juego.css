@@ -237,3 +237,6 @@ button:disabled:hover { transform: none; }
 .anim { flex: none; }
 .vuelos { inset: 0; pointer-events: none; }
 .vuelo { position: absolute; margin: -53px 0 0 -37px; }
+.corte-anim { pointer-events: none; }
+.corte-anim .mitad { position: absolute; margin: -53px 0 0 -37px; }
+.corte-anim .mitad:first-child { box-shadow: none; }

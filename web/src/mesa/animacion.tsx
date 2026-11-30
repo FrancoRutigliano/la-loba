@@ -83,6 +83,24 @@ export function Vuelos({ vuelos, quitar }: { vuelos: Vuelo[]; quitar: (id: numbe
   );
 }
 
+/** El ritual del corte: el mazo se parte en dos y la mitad de arriba pasa abajo. */
+export function Corte({ en }: { en: Punto }) {
+  return (
+    <div className="corte-anim" style={{ left: en.x, top: en.y }} aria-hidden="true">
+      <motion.div className="mitad" animate={{ y: [0, 6, 0] }} transition={{ duration: 0.7 }}>
+        <Dorso />
+      </motion.div>
+      <motion.div
+        className="mitad"
+        animate={{ x: [0, 70, 70, 0], y: [0, -40, 10, 0], rotate: [0, 8, 4, 0], zIndex: [2, 2, 0, 0] }}
+        transition={{ duration: 0.7, times: [0, 0.35, 0.7, 1] }}
+      >
+        <Dorso />
+      </motion.div>
+    </div>
+  );
+}
+
 /** El pueblo de noche, dibujado a mano, de fondo detrás de la mesa. */
 export function FondoPueblo() {
   const ref = useRef<HTMLCanvasElement>(null);
