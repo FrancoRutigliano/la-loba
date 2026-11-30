@@ -235,3 +235,14 @@ func TestPasarSinTirar(t *testing.T) {
 		t.Fatal("tendría que haber tapado")
 	}
 }
+
+func TestMazoAgotado(t *testing.T) {
+	g := table(t, "", "2♠ 3♠ 4♠", "5♥", "6♥")
+	wantErr(t, g.DrawDeck(0), nil)
+	if top, _ := g.PozoTop(); len(g.Pozo) != 1 || top != c("4♠") {
+		t.Fatalf("el pozo tendría que quedar solo con 4♠: %s", handString(g.Pozo))
+	}
+	if len(g.Deck) != 1 || len(g.Players[0].Hand) != 2 {
+		t.Fatalf("mazo %d, mano %d", len(g.Deck), len(g.Players[0].Hand))
+	}
+}

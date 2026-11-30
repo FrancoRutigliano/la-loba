@@ -161,10 +161,19 @@ func (g *Game) Cut(player int, pos float64) (CutResult, error) {
 	return res, nil
 }
 
-// DrawDeck takes the top card of the deck.
+// DrawDeck takes the top card of the deck. If the deck ran out, the pozo
+// (except its top card) is shuffled into a new deck.
 func (g *Game) DrawDeck(player int) error {
 	if err := g.checkTurn(player, PhaseDraw); err != nil {
 		return err
+	}
+	if len(g.Deck) == 0 {
+		g.refill()
+	}
+	if len(g.Deck) == 0 {
+		// Sin mazo ni pozo para mezclar: la mano se anula y nadie suma.
+		g.endRound(-1)
+		return nil
 	}
 	p := g.Players[player]
 	p.Hand = append(p.Hand, g.pop())
@@ -443,6 +452,16 @@ func (g *Game) pop() Card {
 	c := g.Deck[len(g.Deck)-1]
 	g.Deck = g.Deck[:len(g.Deck)-1]
 	return c
+}
+
+func (g *Game) refill() {
+	if len(g.Pozo) <= 1 {
+		return
+	}
+	top := g.Pozo[len(g.Pozo)-1]
+	g.Deck = slices.Clone(g.Pozo[:len(g.Pozo)-1])
+	g.rng.Shuffle(len(g.Deck), func(i, j int) { g.Deck[i], g.Deck[j] = g.Deck[j], g.Deck[i] })
+	g.Pozo = []Card{top}
 }
 
 func (g *Game) meld(id int) *Meld {
