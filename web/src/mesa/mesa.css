@@ -8,22 +8,22 @@
 .mesa-prueba .ok { color: #8fd18f; }
 .mesa-prueba .err { color: #ff8b8b; }
 .mesa-prueba code { background: #0005; padding: 2px 6px; border-radius: 4px; }
-.jugadores { display: flex; flex-wrap: wrap; gap: 8px; }
-.jug { border: 1px solid #fff3; border-radius: 6px; padding: 6px 10px; }
-.jug.turno { border-color: var(--lamp); box-shadow: 0 0 0 1px var(--lamp); }
-.jug.afuera { opacity: 0.5; }
-.centro { display: flex; gap: 24px; align-items: center; }
-.meld { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; padding: 6px; border: 1px dashed #fff3; border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
-.meld.sel { border-color: var(--lamp); border-style: solid; }
-.meld span { margin-right: 8px; color: var(--chalk-soft); }
-.mano, .acciones, .reacciones { display: flex; flex-wrap: wrap; gap: 6px; }
-.acciones { margin-top: 10px; }
-.carta { position: relative; min-width: 44px; padding: 10px 6px !important; background: #fbf6ea !important; color: #1b1424 !important; border: 2px solid #1b1424 !important; font-weight: 700; font-size: 16px !important; }
-.carta.roja { color: #b5443a !important; }
-.carta.sel { border-color: var(--lamp) !important; transform: translateY(-6px) !important; }
-.carta small { position: absolute; top: -8px; right: -6px; background: var(--lamp); color: #2a1f14; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; line-height: 18px; }
-.carta:disabled { cursor: default; opacity: 1; }
+.mesa-prueba .jugadores { display: flex; flex-wrap: wrap; gap: 8px; }
+.mesa-prueba .jug { border: 1px solid #fff3; border-radius: 6px; padding: 6px 10px; }
+.mesa-prueba .jug.turno { border-color: var(--lamp); box-shadow: 0 0 0 1px var(--lamp); }
+.mesa-prueba .jug.afuera { opacity: 0.5; }
+.mesa-prueba .centro { display: flex; gap: 24px; align-items: center; }
+.mesa-prueba .meld { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; padding: 6px; border: 1px dashed #fff3; border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
+.mesa-prueba .meld.sel { border-color: var(--lamp); border-style: solid; }
+.mesa-prueba .meld span { margin-right: 8px; color: var(--chalk-soft); }
+.mesa-prueba .mano, .mesa-prueba .acciones, .mesa-prueba .reacciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.mesa-prueba .acciones { margin-top: 10px; }
+.mesa-prueba .carta { position: relative; min-width: 44px; padding: 10px 6px !important; background: #fbf6ea !important; color: #1b1424 !important; border: 2px solid #1b1424 !important; font-weight: 700; font-size: 16px !important; }
+.mesa-prueba .carta.roja { color: #b5443a !important; }
+.mesa-prueba .carta.sel { border-color: var(--lamp) !important; transform: translateY(-6px) !important; }
+.mesa-prueba .carta small { position: absolute; top: -8px; right: -6px; background: var(--lamp); color: #2a1f14; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; line-height: 18px; }
+.mesa-prueba .carta:disabled { cursor: default; opacity: 1; }
 .mesa-prueba table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .mesa-prueba td, .mesa-prueba th { border: 1px solid #fff3; padding: 4px 10px; text-align: right; }
 .mesa-prueba tr.total td { font-weight: 700; }
-.fin { border: 2px solid var(--lamp); border-radius: 8px; padding: 12px; }
+.mesa-prueba .fin { border: 2px solid var(--lamp); border-radius: 8px; padding: 12px; }
