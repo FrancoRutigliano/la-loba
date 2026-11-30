@@ -228,3 +228,9 @@ button:disabled:hover { transform: none; }
 
 /* En la mesa los avisos van arriba para no tapar la mano. */
 .juego ~ .toast { bottom: auto; top: 58px; }
+
+/* ---------- Hito 4: arte y animaciones ---------- */
+.juego { position: relative; }
+.juego > :not(.fondo-pueblo) { position: relative; z-index: 1; }
+.juego > .vuelos, .juego > .corte-anim, .juego > .banderines, .juego > .cartel, .juego > .fin, .juego > .planilla { position: fixed; z-index: 40; }
+.fondo-pueblo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.3; pointer-events: none; z-index: 0; }

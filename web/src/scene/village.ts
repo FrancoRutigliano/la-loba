@@ -14,7 +14,7 @@ export interface SceneLights { stars: Star[]; lamp: Light; moon: Light }
 
 const INK = "#1b1424";
 
-export function drawVillage(canvas: HTMLCanvasElement, W: number, H: number, dpr: number): SceneLights {
+export function drawVillage(canvas: HTMLCanvasElement, W: number, H: number, dpr: number, conMesa = true): SceneLights {
   const ctx = canvas.getContext("2d")!;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -131,35 +131,37 @@ export function drawVillage(canvas: HTMLCanvasElement, W: number, H: number, dpr
   rc.rectangle(fxp - L * 0.025, H * 0.4, L * 0.05, L * 0.065, opt({ fill: "#ffcf6b", fillStyle: "solid", strokeWidth: 2.2, seed: next() }));
   rc.polygon([[fxp - L * 0.035, H * 0.4], [fxp, H * 0.4 - L * 0.035], [fxp + L * 0.035, H * 0.4]], opt({ fill: "#2a2230", fillStyle: "solid", seed: next() }));
 
-  // Mesa con cartas y mate
-  const tX = W * 0.4, tW = Math.min(W * 0.4, 420), tY = H * 0.89;
-  rc.rectangle(tX + tW * 0.08, tY, 6, H - tY + 10, opt({ fill: "#5a3a26", fillStyle: "solid", seed: next() }));
-  rc.rectangle(tX + tW * 0.88, tY, 6, H - tY + 10, opt({ fill: "#5a3a26", fillStyle: "solid", seed: next() }));
-  rc.rectangle(tX, tY - H * 0.02, tW, H * 0.035, opt({ fill: "#b5443a", fillStyle: "cross-hatch", hachureGap: 6, seed: next() }));
+  if (conMesa) {
+    // Mesa con cartas y mate
+    const tX = W * 0.4, tW = Math.min(W * 0.4, 420), tY = H * 0.89;
+    rc.rectangle(tX + tW * 0.08, tY, 6, H - tY + 10, opt({ fill: "#5a3a26", fillStyle: "solid", seed: next() }));
+    rc.rectangle(tX + tW * 0.88, tY, 6, H - tY + 10, opt({ fill: "#5a3a26", fillStyle: "solid", seed: next() }));
+    rc.rectangle(tX, tY - H * 0.02, tW, H * 0.035, opt({ fill: "#b5443a", fillStyle: "cross-hatch", hachureGap: 6, seed: next() }));
 
-  const cw2 = Math.max(L * 0.07, 30), ch2 = cw2 * 1.4;
-  const cards: [string, string, string][] = [["A", "♥", "#b5443a"], ["7", "♠", INK], ["J", "♦", "#b5443a"], ["★", "JK", INK]];
-  cards.forEach(([v, suit, col], i) => {
-    ctx.save();
-    ctx.translate(tX + tW * 0.2 + i * cw2 * 0.62, tY - H * 0.02 - ch2 * 0.55);
-    ctx.rotate((i - 1.5) * 0.16);
-    rc.rectangle(-cw2 / 2, -ch2 / 2, cw2, ch2, opt({ fill: "#fbf6ea", fillStyle: "solid", strokeWidth: 1.4, seed: next() }));
-    ctx.fillStyle = col;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = `${Math.round(cw2 * 0.42)}px "Patrick Hand", cursive`;
-    ctx.fillText(v, 0, -ch2 * 0.14);
-    ctx.font = `${Math.round(cw2 * 0.34)}px "Patrick Hand", cursive`;
-    ctx.fillText(suit, 0, ch2 * 0.2);
-    ctx.restore();
-  });
+    const cw2 = Math.max(L * 0.07, 30), ch2 = cw2 * 1.4;
+    const cards: [string, string, string][] = [["A", "♥", "#b5443a"], ["7", "♠", INK], ["J", "♦", "#b5443a"], ["★", "JK", INK]];
+    cards.forEach(([v, suit, col], i) => {
+      ctx.save();
+      ctx.translate(tX + tW * 0.2 + i * cw2 * 0.62, tY - H * 0.02 - ch2 * 0.55);
+      ctx.rotate((i - 1.5) * 0.16);
+      rc.rectangle(-cw2 / 2, -ch2 / 2, cw2, ch2, opt({ fill: "#fbf6ea", fillStyle: "solid", strokeWidth: 1.4, seed: next() }));
+      ctx.fillStyle = col;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `${Math.round(cw2 * 0.42)}px "Patrick Hand", cursive`;
+      ctx.fillText(v, 0, -ch2 * 0.14);
+      ctx.font = `${Math.round(cw2 * 0.34)}px "Patrick Hand", cursive`;
+      ctx.fillText(suit, 0, ch2 * 0.2);
+      ctx.restore();
+    });
 
-  const mx = tX + tW * 0.78, my = tY - H * 0.02;
-  rc.rectangle(mx + L * 0.045, my - L * 0.12, L * 0.032, L * 0.12, opt({ fill: "#8fa3b3", fillStyle: "solid", seed: next() }));
-  rc.rectangle(mx + L * 0.049, my - L * 0.135, L * 0.024, L * 0.018, opt({ fill: "#2a2230", fillStyle: "solid", seed: next() }));
-  rc.ellipse(mx, my - L * 0.03, L * 0.05, L * 0.06, opt({ fill: "#7a5a3a", fillStyle: "solid", seed: next() }));
-  rc.ellipse(mx, my - L * 0.058, L * 0.036, L * 0.012, opt({ fill: "#5d8a3c", fillStyle: "solid", strokeWidth: 1, seed: next() }));
-  rc.line(mx + L * 0.004, my - L * 0.058, mx + L * 0.02, my - L * 0.1, opt({ stroke: "#c9ced4", strokeWidth: 2, seed: next() }));
+    const mx = tX + tW * 0.78, my = tY - H * 0.02;
+    rc.rectangle(mx + L * 0.045, my - L * 0.12, L * 0.032, L * 0.12, opt({ fill: "#8fa3b3", fillStyle: "solid", seed: next() }));
+    rc.rectangle(mx + L * 0.049, my - L * 0.135, L * 0.024, L * 0.018, opt({ fill: "#2a2230", fillStyle: "solid", seed: next() }));
+    rc.ellipse(mx, my - L * 0.03, L * 0.05, L * 0.06, opt({ fill: "#7a5a3a", fillStyle: "solid", seed: next() }));
+    rc.ellipse(mx, my - L * 0.058, L * 0.036, L * 0.012, opt({ fill: "#5d8a3c", fillStyle: "solid", strokeWidth: 1, seed: next() }));
+    rc.line(mx + L * 0.004, my - L * 0.058, mx + L * 0.02, my - L * 0.1, opt({ stroke: "#c9ced4", strokeWidth: 2, seed: next() }));
+  }
 
   // Estrellas (posiciones fijas, se animan en drawLights)
   let r = 7;

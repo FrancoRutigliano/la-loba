@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
+import { FondoPueblo } from "./animacion";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
@@ -224,6 +225,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
 
   return (
     <div className="juego">
+      <FondoPueblo />
       <header className="barra">
         <div>
           <b>Mesa {e.codigo}</b> · Mano {e.mano}
