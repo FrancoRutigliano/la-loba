@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
-import { centro, Entra, FondoPueblo, type Origen, type Punto } from "./animacion";
+import { centro, Entra, FondoPueblo, Vuelos, type Origen, type Punto, type Vuelo } from "./animacion";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
@@ -47,11 +47,13 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const [ahora, setAhora] = useState(() => Date.now());
   const [burbujas, setBurbujas] = useState<Record<number, string>>({});
   const [sobre, setSobre] = useState<string | null>(null);
+  const [vuelos, setVuelos] = useState<Vuelo[]>([]);
   const arrastre = useRef<Arrastre | null>(null);
   const mazoRef = useRef<HTMLDivElement>(null);
   const pozoRef = useRef<HTMLDivElement>(null);
   const manoRef = useRef<HTMLDivElement>(null);
   const rectsMano = useRef(new Map<number, Punto>());
+  const idVuelo = useRef(0);
 
   // Cada evento del servidor se anima una sola vez; al entrar o reconectar no se repite.
   const ev = e.evento ?? null;
@@ -100,8 +102,19 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   useEffect(() => {
     if (!animar || !ev) return;
     seqVisto.current = ev.seq;
+    const mazo = centro(mazoRef.current);
+    const nuevos: Vuelo[] = [];
+    const volar = (hacia: number, delay: number) => {
+      const hasta = lugar(hacia);
+      if (mazo && hasta) nuevos.push({ id: ++idVuelo.current, desde: mazo, hasta, delay });
+    };
     switch (ev.tipo) {
+      case "robo":
+      case "tiempo":
+        if (ev.asiento !== yo) volar(ev.asiento, 0);
+        break;
     }
+    if (nuevos.length) setVuelos((v) => [...v, ...nuevos]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ev?.seq]);
 
@@ -425,6 +438,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
         </div>
       </div>
 
+      <Vuelos vuelos={vuelos} quitar={(id) => setVuelos((v) => v.filter((x) => x.id !== id))} />
       {verPlanilla && <Planilla e={e} cerrar={() => setVerPlanilla(false)} />}
       {(e.fase === "fin_mano" || e.fase === "fin_partida") && <FinMano e={e} send={send} />}
     </div>

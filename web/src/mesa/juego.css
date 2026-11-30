@@ -235,3 +235,5 @@ button:disabled:hover { transform: none; }
 .juego > .vuelos, .juego > .corte-anim, .juego > .banderines, .juego > .cartel, .juego > .fin, .juego > .planilla { position: fixed; z-index: 40; }
 .fondo-pueblo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.3; pointer-events: none; z-index: 0; }
 .anim { flex: none; }
+.vuelos { inset: 0; pointer-events: none; }
+.vuelo { position: absolute; margin: -53px 0 0 -37px; }

@@ -1,6 +1,8 @@
 import { motion, useAnimate, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import type { Card } from "../protocol/game";
 import { drawVillage } from "../scene/village";
+import { Carta, Dorso } from "./Carta";
 
 export type Punto = { x: number; y: number };
 
@@ -49,6 +51,35 @@ export function Entra({ origen, children, id }: { origen?: Origen; children: Rea
     <motion.div className="anim" layout="position" data-id={id} transition={{ layout: { duration: 0.3 } }}>
       <div ref={scope}>{children}</div>
     </motion.div>
+  );
+}
+
+export interface Vuelo {
+  id: number;
+  desde: Punto;
+  hasta: Punto;
+  carta?: Card;
+  delay: number;
+}
+
+/** Cartas boca abajo que viajan al lugar de otro (cuando roba o se reparte). */
+export function Vuelos({ vuelos, quitar }: { vuelos: Vuelo[]; quitar: (id: number) => void }) {
+  return (
+    <div className="vuelos" aria-hidden="true">
+      {vuelos.map((v) => (
+        <motion.div
+          key={v.id}
+          className="vuelo"
+          style={{ left: v.desde.x, top: v.desde.y }}
+          initial={{ x: 0, y: 0, opacity: 0, rotate: 0 }}
+          animate={{ x: v.hasta.x - v.desde.x, y: v.hasta.y - v.desde.y, opacity: [0, 1, 1, 0], rotate: [0, -10, 4, 0], scale: [1, 1, 0.7, 0.5] }}
+          transition={{ delay: v.delay / 1000, duration: 0.5, ease: "easeOut" }}
+          onAnimationComplete={() => quitar(v.id)}
+        >
+          {v.carta ? <Carta c={v.carta} mini /> : <Dorso />}
+        </motion.div>
+      ))}
+    </div>
   );
 }
 
