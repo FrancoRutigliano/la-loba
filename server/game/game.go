@@ -18,9 +18,10 @@ const (
 type Phase string
 
 const (
-	PhaseCut  Phase = "corte" // el que corta tiene que cortar
-	PhaseDraw Phase = "robar" // el del turno roba (o levanta del pozo)
-	PhasePlay Phase = "jugar" // baja, sopa y termina tirando
+	PhaseCut       Phase = "corte"    // el que corta tiene que cortar
+	PhaseDraw      Phase = "robar"    // el del turno roba (o levanta del pozo)
+	PhasePlay      Phase = "jugar"    // baja, sopa y termina tirando
+	PhaseRoundOver Phase = "fin_mano" // alguien tapó: se ven los puntos
 )
 
 // Player is one seat at the table. Seats are in playing order, which goes
@@ -73,8 +74,9 @@ type Game struct {
 	Melds   []*Meld   `json:"melds"`
 	Round   int       `json:"round"`
 	// Planilla holds what each player scored in each round, cut bonus included.
-	Planilla [][]int    `json:"planilla"`
-	LastCut  *CutResult `json:"lastCut,omitempty"`
+	Planilla    [][]int    `json:"planilla"`
+	LastCut     *CutResult `json:"lastCut,omitempty"`
+	RoundWinner int        `json:"roundWinner"` // -1 si nadie tapó
 
 	rng      *rand.Rand
 	nextMeld int
@@ -87,7 +89,8 @@ func New(names []string, seed uint64) (*Game, error) {
 		return nil, ErrPlayers
 	}
 	g := &Game{
-		rng: rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)),
+		rng:         rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)),
+		RoundWinner: -1,
 	}
 	for _, n := range names {
 		g.Players = append(g.Players, &Player{Name: n})
@@ -199,7 +202,7 @@ func (g *Game) Play(player int, pl Play) error {
 	return g.apply(player, pl)
 }
 
-// Discard throws a card to the pozo and ends the turn.
+// Discard ends the turn. Throwing the last card tapa el pozo and wins the round.
 func (g *Game) Discard(player, cardID int) error {
 	if err := g.checkTurn(player, PhasePlay); err != nil {
 		return err
@@ -211,7 +214,22 @@ func (g *Game) Discard(player, cardID int) error {
 	}
 	g.Pozo = append(g.Pozo, p.Hand[i])
 	p.Hand = slices.Delete(p.Hand, i, i+1)
+	if len(p.Hand) == 0 {
+		g.endRound(player)
+		return nil
+	}
 	g.advanceTurn()
+	return nil
+}
+
+// NextRound deals again after a round ends. The dealer moves to the next
+// player still in the game.
+func (g *Game) NextRound() error {
+	if g.Phase != PhaseRoundOver {
+		return ErrWrongPhase
+	}
+	g.Dealer = g.nextActive(g.Dealer)
+	g.startRound()
 	return nil
 }
 
@@ -321,8 +339,25 @@ func (g *Game) startRound() {
 	}
 	g.Planilla = append(g.Planilla, make([]int, len(g.Players)))
 	g.LastCut = nil
+	g.RoundWinner = -1
 	g.Turn = g.Cutter()
 	g.Phase = PhaseCut
+}
+
+func (g *Game) endRound(winner int) {
+	g.RoundWinner = winner
+	row := g.Planilla[len(g.Planilla)-1]
+	if winner >= 0 {
+		for i, p := range g.Players {
+			if p.Out || i == winner {
+				continue
+			}
+			pts := HandPoints(p.Hand)
+			p.Score += pts
+			row[i] += pts
+		}
+	}
+	g.Phase = PhaseRoundOver
 }
 
 func (g *Game) checkTurn(player int, phase Phase) error {

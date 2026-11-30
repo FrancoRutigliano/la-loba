@@ -169,3 +169,18 @@ func TestSopeEscaleraAjena(t *testing.T) {
 	wantErr(t, g.Play(0, Play{Kind: PlaySopeEscalera, Meld: esc, Start: 1, Cards: ids("A♥ 2♥ 3♥ JK1 5♥ 6♥ 7♥ 8♥")}), ErrCardNotInHand)
 	wantErr(t, g.Play(0, Play{Kind: PlaySopeEscalera, Meld: esc, Start: 1, Cards: ids("A♥ A♥ 3♥ JK1 5♥ 6♥ 7♥")}), ErrRepeatedCard)
 }
+
+func TestTaparYPuntaje(t *testing.T) {
+	g := table(t, "2♣", "9♦", "5♠", "A♥ K♠ JK1", "2♣ 3♣")
+	g.Phase = PhasePlay
+	wantErr(t, g.Discard(0, c("5♠").ID), nil)
+	if g.Phase != PhaseRoundOver || g.RoundWinner != 0 {
+		t.Fatalf("fase %s, ganó %d", g.Phase, g.RoundWinner)
+	}
+	want := []int{0, 42, 5}
+	for i, p := range g.Players {
+		if p.Score != want[i] || g.Planilla[0][i] != want[i] {
+			t.Fatalf("jugador %d: %d puntos (planilla %d), quería %d", i, p.Score, g.Planilla[0][i], want[i])
+		}
+	}
+}
