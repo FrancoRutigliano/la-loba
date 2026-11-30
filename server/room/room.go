@@ -18,6 +18,8 @@ type Conn interface {
 	Send(msg []byte)
 }
 
+var reactions = map[string]bool{"uh": true, "suerte": true, "dale": true, "cerre": true, "mate": true, "aullido": true}
+
 var (
 	errNotSeated  = errors.New("Primero sentate en la mesa.")
 	errNotHost    = errors.New("Solo arranca el que creó la mesa.")
@@ -120,6 +122,13 @@ func (r *Room) handle(a action) {
 			r.seats[i].conn = nil
 			r.broadcast()
 		}
+	case "reaccion":
+		var d protocol.Reaccion
+		i := r.seatOf(a.conn)
+		if i < 0 || json.Unmarshal(a.data, &d) != nil || !reactions[d.Tipo] {
+			return
+		}
+		r.sendAll("reaccion", protocol.ReaccionEnviada{Asiento: i, Tipo: d.Tipo})
 	default:
 		i := r.seatOf(a.conn)
 		if i < 0 {
@@ -407,6 +416,14 @@ func (r *Room) broadcast() {
 	for i, s := range r.seats {
 		if s.conn != nil {
 			send(s.conn, "estado", r.view(i))
+		}
+	}
+}
+
+func (r *Room) sendAll(typ string, v any) {
+	for _, s := range r.seats {
+		if s.conn != nil {
+			send(s.conn, typ, v)
 		}
 	}
 }

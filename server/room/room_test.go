@@ -185,3 +185,13 @@ func TestElTiempoJuegaSolo(t *testing.T) {
 		t.Fatalf("evento %+v, cartas %d", e.Evento, e.Jugadores[first].Cartas)
 	}
 }
+
+func TestReacciones(t *testing.T) {
+	r, c, _ := sit(t, NewHub(time.Hour, time.Hour), "Ana", "Beto")
+	r.Post(c[1], "reaccion", raw(protocol.Reaccion{Tipo: "mate"}))
+	var re protocol.ReaccionEnviada
+	_ = json.Unmarshal(next(t, c[0], "reaccion"), &re)
+	if re.Asiento != 1 || re.Tipo != "mate" {
+		t.Fatalf("reacción %+v", re)
+	}
+}
