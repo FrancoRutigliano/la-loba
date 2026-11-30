@@ -134,3 +134,14 @@ button:disabled:hover { transform: none; }
 
 
 
+/* ---------- Lobby ---------- */
+.lobby { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 30%, #1d2747, #0e1428 70%); }
+.lobby .board { margin: 0; width: min(620px, 100%); }
+.lobby ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 26px; }
+.lobby ul small { font-size: 16px; color: var(--chalk-soft); }
+.lobby .link-mesa { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lobby code { background: rgba(0, 0, 0, 0.25); padding: 4px 8px; border-radius: 4px; font-size: 16px; word-break: break-all; }
+.lobby .cargando { font-size: 24px; color: var(--chalk-soft); }
+
+/* En la mesa los avisos van arriba para no tapar la mano. */
+.juego ~ .toast { bottom: auto; top: 58px; }
