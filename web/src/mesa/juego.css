@@ -136,8 +136,8 @@
   z-index: 2;
 }
 .jugada { display: flex; padding: 6px 8px; border-radius: 10px; border: 2px dashed transparent; }
-.jugada .carta { margin-left: -22px; }
-.jugada .carta:first-child { margin-left: 0; }
+.jugada > .anim { margin-left: -22px; }
+.jugada > .anim:first-child { margin-left: 0; }
 .jugada.destino { border-color: var(--lamp); background: rgba(255, 207, 107, 0.1); }
 
 .centro { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; gap: 40px; align-items: flex-end; z-index: 2; }
@@ -171,8 +171,8 @@
 .ordenar { display: flex; gap: 6px; }
 .ordenar button, .acciones button { font-size: 16px; padding: 5px 12px; }
 .mano { display: flex; justify-content: center; align-items: flex-end; padding: 32px 30px 6px; min-height: 150px; }
-.mano .carta { margin-left: -14px; }
-.mano .carta:first-child { margin-left: 0; }
+.mano > .anim { margin-left: -14px; }
+.mano > .anim:first-child { margin-left: 0; }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-content: flex-end; }
 .reacciones { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-top: 6px; }
 .reacciones button { font-size: 14px; padding: 3px 8px; border-width: 1px; }
@@ -228,3 +228,45 @@ button:disabled:hover { transform: none; }
 
 /* En la mesa los avisos van arriba para no tapar la mano. */
 .juego ~ .toast { bottom: auto; top: 58px; }
+
+/* ---------- Hito 4: arte y animaciones ---------- */
+.juego { position: relative; }
+.juego > :not(.fondo-pueblo) { position: relative; z-index: 1; }
+.juego > .vuelos, .juego > .corte-anim, .juego > .banderines, .juego > .cartel, .juego > .fin, .juego > .planilla { position: fixed; z-index: 40; }
+.fondo-pueblo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.3; pointer-events: none; z-index: 0; }
+.anim { flex: none; }
+.vuelos { inset: 0; pointer-events: none; }
+.vuelo { position: absolute; margin: -53px 0 0 -37px; }
+.corte-anim { pointer-events: none; }
+.corte-anim .mitad { position: absolute; margin: -53px 0 0 -37px; }
+.corte-anim .mitad:first-child { box-shadow: none; }
+.banderines { left: 50%; top: 55%; pointer-events: none; }
+.banderines span { position: absolute; width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 16px solid; }
+.cartel {
+  left: 50%;
+  top: 34%;
+  translate: -50% -50%;
+  pointer-events: none;
+  font-family: var(--font-sign);
+  font-size: clamp(44px, 6vw, 76px);
+  color: var(--chalk);
+  background: var(--chalkboard);
+  border: 6px solid var(--chalkboard-edge);
+  border-radius: 8px;
+  padding: 4px 28px 8px;
+  white-space: nowrap;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.tapada { perspective: 600px; }
+.fin-fila .nombre { position: relative; }
+.sello {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 0 8px;
+  border: 3px solid #e0675a;
+  border-radius: 4px;
+  color: #e0675a;
+  font-family: var(--font-sign);
+  font-size: 22px;
+  line-height: 1.1;
+}

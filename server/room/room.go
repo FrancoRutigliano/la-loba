@@ -56,6 +56,7 @@ type Room struct {
 	host  int
 	game  *game.Game
 	event *protocol.Evento
+	seq   int
 	rng   *mrand.Rand
 
 	timer    *time.Timer
@@ -139,6 +140,7 @@ func (r *Room) handle(a action) {
 			sendError(a.conn, err)
 			return
 		}
+		r.stamp()
 		r.updateTimer()
 		r.broadcast()
 	}
@@ -326,8 +328,17 @@ func (r *Room) autoplay() {
 	default:
 		return
 	}
+	r.stamp()
 	r.updateTimer()
 	r.broadcast()
+}
+
+// stamp numbers the event so browsers animate each one once, even after reconnecting.
+func (r *Room) stamp() {
+	if r.event != nil {
+		r.seq++
+		r.event.Seq = r.seq
+	}
 }
 
 // updateTimer restarts the clock only when the player who must act changes,

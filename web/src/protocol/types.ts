@@ -112,6 +112,7 @@ export interface Evento {
    * paso, tiempo, nueva_mano.
    */
   tipo: string;
+  seq: number /* int */; // crece con cada evento de la mesa
   asiento: number /* int */;
   jugada?: Play;
   carta?: Card;
