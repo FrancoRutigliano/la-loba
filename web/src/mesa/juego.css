@@ -95,6 +95,21 @@
 .insignias span { background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 0 8px; }
 .insignias .gris { color: #ff9a8b; }
 
+.jugadas-de {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  max-width: 40%;
+  z-index: 2;
+}
+.jugada { display: flex; padding: 6px 8px; border-radius: 10px; border: 2px dashed transparent; }
+.jugada .carta { margin-left: -22px; }
+.jugada .carta:first-child { margin-left: 0; }
+.jugada.destino { border-color: var(--lamp); background: rgba(255, 207, 107, 0.1); }
+
 .centro { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; gap: 40px; align-items: flex-end; z-index: 2; }
 .pila { display: grid; justify-items: center; gap: 6px; }
 .pila .etiqueta { font-size: 15px; color: var(--chalk-soft); font-variant-numeric: tabular-nums; }

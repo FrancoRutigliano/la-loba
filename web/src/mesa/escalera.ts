@@ -1,4 +1,4 @@
-import type { Card, Meld } from "../protocol/game";
+import type { Card, Meld, Play } from "../protocol/game";
 
 const SUITS = ["", "♠", "♥", "♦", "♣"];
 const RANKS: Record<number, string> = { 1: "A", 11: "J", 12: "Q", 13: "K" };
@@ -65,4 +65,13 @@ export function soparEscalera(m: Meld, nuevas: Card[], lado: "izq" | "der"): Arm
   }
   if (lado === "izq") return { start: desde, cards: [...agregadas, ...m.cards] };
   return { start: m.start!, cards: [...m.cards, ...agregadas] };
+}
+
+/** Pata o escalera con las cartas elegidas, o null si no se arma ninguna. */
+export function detectarJugada(cartas: Card[]): Play | null {
+  if (cartas.length === 3 && cartas.every((c) => !esJoker(c) && c.rank === cartas[0].rank)) {
+    return { kind: "pata", cards: cartas.map((c) => c.id) };
+  }
+  const a = armarEscalera(cartas);
+  return a ? { kind: "escalera", start: a.start, cards: a.cards.map((c) => c.id) } : null;
 }

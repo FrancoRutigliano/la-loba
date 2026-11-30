@@ -1,7 +1,8 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import type { Card } from "../protocol/game";
+import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
 import { Carta, Dorso } from "./Carta";
+import { detectarJugada } from "./escalera";
 
 type Send = (type: string, data?: unknown) => void;
 
@@ -18,7 +19,7 @@ interface Props {
   conectado: boolean;
 }
 
-export default function Juego({ e, send, conectado }: Props) {
+export default function Juego({ e, send, avisar, conectado }: Props) {
   const yo = e.asiento;
   const n = e.jugadores.length;
   const miTurno = e.turno === yo;
@@ -45,8 +46,17 @@ export default function Juego({ e, send, conectado }: Props) {
   const limpiar = () => {
     setSel([]);
   };
+  const enviar = (jugada: Play, conPozo: boolean) => {
+    send(conPozo ? "levantar_pozo" : "jugar", { jugada });
+    limpiar();
+  };
   const toggle = (id: number) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
+  const bajar = () => {
+    const j = detectarJugada(elegidas);
+    if (!j) return avisar("Con esas cartas no se arma una pata ni una escalera.");
+    enviar(j, false);
+  };
   const tirar = (id: number) => {
     send("descartar", { carta: id });
     limpiar();
@@ -66,6 +76,24 @@ export default function Juego({ e, send, conectado }: Props) {
   if (e.fase === "corte") indicacion = meTocaCortar ? "Te toca cortar: hacé clic en el mazo, donde quieras." : `Corta ${nombre(e.corta)}…`;
   else if (e.fase === "robar") indicacion = miTurno ? "Robá del mazo, o tocá la carta del pozo si la vas a usar en una jugada." : `Juega ${nombre(e.turno)}.`;
   else if (e.fase === "jugar") indicacion = miTurno ? "Bajá, arrastrá cartas a una jugada para sopar, y terminá tirando una al pozo." : `Juega ${nombre(e.turno)}.`;
+
+  const jugada = (m: Meld) => (
+    <div
+      key={m.id}
+      className={`jugada ${m.kind}`}
+      title={m.kind === "pata" ? "Pata" : "Escalera: soltá a la izquierda o a la derecha según la punta"}
+    >
+      {m.cards.map((c) => {
+        return (
+          <Carta
+            key={c.id}
+            c={c}
+            mini
+          />
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="juego">
@@ -99,6 +127,17 @@ export default function Juego({ e, send, conectado }: Props) {
                 {!j.conectado && <span className="gris">desconectado</span>}
                 {j.afuera && <span>afuera</span>}
               </div>
+            </div>
+          );
+        })}
+
+        {e.jugadores.map((_, i) => {
+          const suyas = e.jugadas.filter((m) => m.owner === i);
+          if (suyas.length === 0) return null;
+          const ang = angulo((i - yo + n) % n, n);
+          return (
+            <div key={`j${i}`} className="jugadas-de" style={i === yo ? punto(ang, 0, 27) : punto(ang, 25, 21)}>
+              {suyas.map(jugada)}
             </div>
           );
         })}
@@ -151,6 +190,11 @@ export default function Juego({ e, send, conectado }: Props) {
         </div>
 
         <div className="acciones">
+          {puedoJugar && (
+            <button type="button" className="main" disabled={elegidas.length === 0} onClick={bajar}>
+              Bajar
+            </button>
+          )}
           {puedoJugar && (
             <button type="button" disabled={elegidas.length !== 1} onClick={() => tirar(elegidas[0].id)}>Tirar al pozo</button>
           )}

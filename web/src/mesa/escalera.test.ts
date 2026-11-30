@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Meld } from "../protocol/game";
-import { armarEscalera, etiqueta, soparEscalera } from "./escalera";
+import { armarEscalera, detectarJugada, etiqueta, soparEscalera } from "./escalera";
 
 // "A♥", "10♠", "K♦" o "JK1"; un ' toma la gemela del segundo mazo, como en los tests de Go.
 const SUIT: Record<string, number> = { "♠": 1, "♥": 2, "♦": 3, "♣": 4 };
@@ -35,6 +35,18 @@ describe("armarEscalera", () => {
   it("no arma con palos mezclados ni con dos jokers juntos", () => {
     expect(armarEscalera(cs("3♥ 4♠ 5♥"))).toBeNull();
     expect(armarEscalera(cs("3♥ JK1 JK2 6♥"))).toBeNull();
+  });
+});
+
+describe("detectarJugada", () => {
+  it("reconoce una pata", () => {
+    expect(detectarJugada(cs("K♠ K♥ K♦"))?.kind).toBe("pata");
+  });
+  it("reconoce una escalera", () => {
+    expect(detectarJugada(cs("7♣ 9♣ 8♣"))).toMatchObject({ kind: "escalera", start: 7 });
+  });
+  it("devuelve null si no hay jugada", () => {
+    expect(detectarJugada(cs("K♠ 2♥ 9♦"))).toBeNull();
   });
 });
 
