@@ -3,6 +3,7 @@ import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
+import FinMano from "./FinMano";
 import Planilla from "./Planilla";
 
 type Send = (type: string, data?: unknown) => void;
@@ -358,6 +359,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
       </div>
 
       {verPlanilla && <Planilla e={e} cerrar={() => setVerPlanilla(false)} />}
+      {(e.fase === "fin_mano" || e.fase === "fin_partida") && <FinMano e={e} send={send} />}
     </div>
   );
 }
