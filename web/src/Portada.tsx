@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { drawLights, drawVillage, type SceneLights } from "./scene/village";
+import { guardar, leer, NAME_KEY } from "./mesa/useMesa";
+import { ir } from "./nav";
 
 export default function Portada() {
   const sceneRef = useRef<HTMLDivElement>(null);
   const baseRef = useRef<HTMLCanvasElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => leer(NAME_KEY));
   const [code, setCode] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
@@ -43,8 +45,16 @@ export default function Portada() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const crear = () => setToast(name.trim() ? `Todavía estamos barajando, ${name.trim()}. Muy pronto.` : "Primero poné tu nombre.");
-  const sentarme = () => setToast(code.trim() ? "Las mesas abren muy pronto." : "Escribí el código que te pasaron.");
+  const crear = () => {
+    if (!name.trim()) return setToast("Primero poné tu nombre.");
+    guardar(NAME_KEY, name.trim());
+    ir("/mesa/nueva");
+  };
+  const sentarme = () => {
+    if (!code.trim()) return setToast("Escribí el código que te pasaron.");
+    if (name.trim()) guardar(NAME_KEY, name.trim());
+    ir(`/mesa/${encodeURIComponent(code.trim().toUpperCase())}`);
+  };
 
   return (
     <>
