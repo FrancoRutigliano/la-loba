@@ -216,3 +216,22 @@ func TestFinDePartida(t *testing.T) {
 	}
 	wantErr(t, g.NextRound(), ErrWrongPhase)
 }
+
+func TestPasarSinTirar(t *testing.T) {
+	g := table(t, "2♣", "9♦", "7♠ 7♥ 7♦", "5♥ 6♥")
+	g.Phase = PhasePlay
+	wantErr(t, g.PassWithoutDiscard(0, []Play{{Kind: PlayPata, Cards: ids("7♠ 7♥")}}), ErrPassNotAllowed)
+	wantErr(t, g.PassWithoutDiscard(0, []Play{{Kind: PlayEscalera, Start: 7, Cards: ids("7♠ 7♥ 7♦")}}), ErrPassNotAllowed)
+	wantErr(t, g.PassWithoutDiscard(0, []Play{{Kind: PlayPata, Cards: ids("7♠ 7♥ 7♦")}}), nil)
+	if g.Turn != 1 || len(g.Players[0].Hand) != 3 {
+		t.Fatalf("turno %d, mano %d", g.Turn, len(g.Players[0].Hand))
+	}
+	// En el turno siguiente roba, baja la pata y tapa con la que robó.
+	g.Turn, g.Phase = 0, PhaseDraw
+	g.DrawDeck(0)
+	wantErr(t, g.Play(0, Play{Kind: PlayPata, Cards: ids("7♠ 7♥ 7♦")}), nil)
+	wantErr(t, g.Discard(0, c("2♣").ID), nil)
+	if g.RoundWinner != 0 {
+		t.Fatal("tendría que haber tapado")
+	}
+}

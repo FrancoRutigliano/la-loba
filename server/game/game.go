@@ -226,6 +226,46 @@ func (g *Game) Discard(player, cardID int) error {
 	return nil
 }
 
+// PassWithoutDiscard is the special rule for tapar: when everything left in
+// the hand is a play but laying it down would leave no card to tap, the
+// player keeps the cards and passes without discarding. The proof lists those
+// plays (patas or escaleras) and must use every card in the hand.
+func (g *Game) PassWithoutDiscard(player int, proof []Play) error {
+	if err := g.checkTurn(player, PhasePlay); err != nil {
+		return err
+	}
+	hand := g.Players[player].Hand
+	used := map[int]bool{}
+	for _, pl := range proof {
+		cards, err := g.fromHand(player, pl.Cards)
+		if err != nil {
+			return ErrPassNotAllowed
+		}
+		for _, c := range cards {
+			if used[c.ID] {
+				return ErrPassNotAllowed
+			}
+			used[c.ID] = true
+		}
+		switch pl.Kind {
+		case PlayPata:
+			_, err = NewPata(cards)
+		case PlayEscalera:
+			_, err = NewEscalera(pl.Start, cards)
+		default:
+			err = ErrBadPlay
+		}
+		if err != nil {
+			return ErrPassNotAllowed
+		}
+	}
+	if len(used) != len(hand) {
+		return ErrPassNotAllowed
+	}
+	g.advanceTurn()
+	return nil
+}
+
 // NextRound deals again after a round ends. The dealer moves to the next
 // player still in the game.
 func (g *Game) NextRound() error {
