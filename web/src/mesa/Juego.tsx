@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
-import { Cartel, centro, Corte, Entra, FondoPueblo, Vuelos, type Origen, type Punto, type Vuelo } from "./animacion";
+import { Banderines, Cartel, centro, Corte, Entra, FondoPueblo, Vuelos, type Origen, type Punto, type Vuelo } from "./animacion";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
@@ -478,6 +478,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
 
       <Vuelos vuelos={vuelos} quitar={(id) => setVuelos((v) => v.filter((x) => x.id !== id))} />
       {corte && <Corte key={corte.seq} en={corte.en} />}
+      {corte?.exacto && <Banderines key={`b${corte.seq}`} />}
       <Cartel texto={cartel} />
       {verPlanilla && <Planilla e={e} cerrar={() => setVerPlanilla(false)} />}
       {(e.fase === "fin_mano" || e.fase === "fin_partida") && <FinMano e={e} send={send} />}

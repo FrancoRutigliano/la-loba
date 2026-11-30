@@ -240,6 +240,8 @@ button:disabled:hover { transform: none; }
 .corte-anim { pointer-events: none; }
 .corte-anim .mitad { position: absolute; margin: -53px 0 0 -37px; }
 .corte-anim .mitad:first-child { box-shadow: none; }
+.banderines { left: 50%; top: 55%; pointer-events: none; }
+.banderines span { position: absolute; width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 16px solid; }
 .cartel {
   left: 50%;
   top: 34%;

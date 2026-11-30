@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Card } from "../protocol/game";
 import { drawVillage } from "../scene/village";
 import { Carta, Dorso } from "./Carta";
@@ -97,6 +97,35 @@ export function Corte({ en }: { en: Punto }) {
       >
         <Dorso />
       </motion.div>
+    </div>
+  );
+}
+
+const COLORES = ["#e0b04a", "#b5443a", "#4f8a6b", "#f1ead9", "#4a6fb5"];
+
+/** Lluvia de banderines para festejar (corte justo). */
+export function Banderines() {
+  const [piezas] = useState(() =>
+    Array.from({ length: 40 }, (_, i) => ({
+      i,
+      x: (Math.random() - 0.5) * 900,
+      y: -200 - Math.random() * 260,
+      r: (Math.random() - 0.5) * 720,
+      c: COLORES[i % COLORES.length],
+      d: Math.random() * 0.25,
+    })),
+  );
+  return (
+    <div className="banderines" aria-hidden="true">
+      {piezas.map((p) => (
+        <motion.span
+          key={p.i}
+          style={{ borderTopColor: p.c }}
+          initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}
+          animate={{ x: p.x, y: [0, p.y, p.y + 520], rotate: p.r, opacity: [1, 1, 0] }}
+          transition={{ duration: 1.8, delay: p.d, ease: "easeOut" }}
+        />
+      ))}
     </div>
   );
 }
