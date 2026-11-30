@@ -94,7 +94,7 @@ export default function Portada() {
             <button type="button" className="link" onClick={() => setToast("El reglamento está en camino.")}>¿Cómo se juega?</button>
           </p>
         </section>
-        <footer>Hecho a mano · versión 0.3</footer>
+        <footer>Hecho a mano · versión 0.4</footer>
       </div>
 
       {toast && <div className="toast" role="status">{toast}</div>}
