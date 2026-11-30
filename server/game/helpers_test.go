@@ -74,6 +74,14 @@ func ok(m Meld, err error) Meld {
 	return m
 }
 
+// lay puts a meld on the table owned by player owner and returns its ID.
+func lay(g *Game, owner int, m Meld) int {
+	g.nextMeld++
+	m.ID, m.Owner = g.nextMeld, owner
+	g.Melds = append(g.Melds, &m)
+	return m.ID
+}
+
 func wantErr(t *testing.T, got, want error) {
 	t.Helper()
 	if got != want {

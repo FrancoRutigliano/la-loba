@@ -39,6 +39,24 @@ type CutResult struct {
 	Exact  bool `json:"exact"`
 }
 
+// PlayKind is the type of a play made during a turn.
+type PlayKind string
+
+const (
+	PlayPata     PlayKind = "pata"
+	PlayEscalera PlayKind = "escalera"
+)
+
+// Play describes one move.
+//   - pata: Cards are the 3 card IDs.
+//   - escalera: Cards in order and Start, the value of the first one.
+type Play struct {
+	Kind  PlayKind `json:"kind"`
+	Cards []int    `json:"cards"`
+	Start int      `json:"start,omitempty"`
+	Meld  int      `json:"meld,omitempty"`
+}
+
 // Game is a whole match, round after round, until one player is left.
 type Game struct {
 	Players []*Player `json:"players"`
@@ -47,12 +65,14 @@ type Game struct {
 	Phase   Phase     `json:"phase"`
 	Deck    []Card    `json:"-"` // el tope es el último
 	Pozo    []Card    `json:"-"` // el tope es el último
+	Melds   []*Meld   `json:"melds"`
 	Round   int       `json:"round"`
 	// Planilla holds what each player scored in each round, cut bonus included.
 	Planilla [][]int    `json:"planilla"`
 	LastCut  *CutResult `json:"lastCut,omitempty"`
 
-	rng *rand.Rand
+	rng      *rand.Rand
+	nextMeld int
 }
 
 // New seats the players in playing order, picks a random dealer and waits
@@ -140,6 +160,14 @@ func (g *Game) DrawDeck(player int) error {
 	return nil
 }
 
+// Play lays down or sopa during the turn, as many times as the player wants.
+func (g *Game) Play(player int, pl Play) error {
+	if err := g.checkTurn(player, PhasePlay); err != nil {
+		return err
+	}
+	return g.apply(player, pl)
+}
+
 // Discard throws a card to the pozo and ends the turn.
 func (g *Game) Discard(player, cardID int) error {
 	if err := g.checkTurn(player, PhasePlay); err != nil {
@@ -156,11 +184,42 @@ func (g *Game) Discard(player, cardID int) error {
 	return nil
 }
 
+func (g *Game) apply(player int, pl Play) error {
+	p := g.Players[player]
+	switch pl.Kind {
+	case PlayPata, PlayEscalera:
+		cards, err := g.fromHand(player, pl.Cards)
+		if err != nil {
+			return err
+		}
+		if len(p.Hand)-len(cards) < 1 {
+			return ErrNeedTapCard
+		}
+		var m Meld
+		if pl.Kind == PlayPata {
+			m, err = NewPata(cards)
+		} else {
+			m, err = NewEscalera(pl.Start, cards)
+		}
+		if err != nil {
+			return err
+		}
+		g.nextMeld++
+		m.ID, m.Owner = g.nextMeld, player
+		g.Melds = append(g.Melds, &m)
+		g.removeFromHand(player, pl.Cards)
+		return nil
+
+	}
+	return ErrBadPlay
+}
+
 func (g *Game) startRound() {
 	g.Round++
 	g.Deck = NewDeck()
 	g.rng.Shuffle(len(g.Deck), func(i, j int) { g.Deck[i], g.Deck[j] = g.Deck[j], g.Deck[i] })
 	g.Pozo = nil
+	g.Melds = nil
 	for _, p := range g.Players {
 		p.Hand = nil
 	}
@@ -199,4 +258,37 @@ func (g *Game) pop() Card {
 	c := g.Deck[len(g.Deck)-1]
 	g.Deck = g.Deck[:len(g.Deck)-1]
 	return c
+}
+
+// fromHand returns the cards with these IDs from the player's hand.
+func (g *Game) fromHand(player int, ids []int) ([]Card, error) {
+	if hasRepeats(ids) {
+		return nil, ErrRepeatedCard
+	}
+	hand := g.Players[player].Hand
+	cards := make([]Card, 0, len(ids))
+	for _, id := range ids {
+		i := slices.IndexFunc(hand, func(c Card) bool { return c.ID == id })
+		if i < 0 {
+			return nil, ErrCardNotInHand
+		}
+		cards = append(cards, hand[i])
+	}
+	return cards, nil
+}
+
+func (g *Game) removeFromHand(player int, ids []int) {
+	p := g.Players[player]
+	p.Hand = slices.DeleteFunc(p.Hand, func(c Card) bool { return slices.Contains(ids, c.ID) })
+}
+
+func hasRepeats(ids []int) bool {
+	seen := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			return true
+		}
+		seen[id] = true
+	}
+	return false
 }

@@ -101,3 +101,16 @@ func TestTurnOrder(t *testing.T) {
 		t.Fatalf("pozo = %s", top)
 	}
 }
+
+func TestLayAndKeepTapCard(t *testing.T) {
+	g := table(t, "2♣", "9♦", "K♠ K♥ K♦ 4♠", "5♥ 6♥")
+	g.DrawDeck(0)
+	wantErr(t, g.Play(0, Play{Kind: PlayPata, Cards: ids("K♠ K♥ K♦")}), nil)
+	if len(g.Melds) != 1 || g.Melds[0].Owner != 0 || len(g.Players[0].Hand) != 2 {
+		t.Fatalf("mesa %d, mano %s", len(g.Melds), handString(g.Players[0].Hand))
+	}
+	// Bajar todo lo que queda la dejaría sin carta para tapar.
+	g2 := table(t, "", "", "7♠ 7♥ 7♦", "5♥ 6♥")
+	g2.Phase = PhasePlay
+	wantErr(t, g2.Play(0, Play{Kind: PlayPata, Cards: ids("7♠ 7♥ 7♦")}), ErrNeedTapCard)
+}

@@ -9,6 +9,9 @@ var (
 	ErrWrongPhase    = errors.New("Ahora no podés hacer eso.")
 	ErrNotCutter     = errors.New("Corta el de la derecha del que reparte.")
 	ErrCardNotInHand = errors.New("Esa carta no está en tu mano.")
+	ErrRepeatedCard  = errors.New("Usaste la misma carta dos veces.")
+	ErrNeedTapCard   = errors.New("Te quedarías sin carta para tapar el pozo.")
+	ErrBadPlay       = errors.New("Esa jugada no existe.")
 
 	ErrPataSize  = errors.New("Una pata son 3 cartas.")
 	ErrPataJoker = errors.New("El joker no va en las patas.")
