@@ -136,8 +136,8 @@
   z-index: 2;
 }
 .jugada { display: flex; padding: 6px 8px; border-radius: 10px; border: 2px dashed transparent; }
-.jugada .carta { margin-left: -22px; }
-.jugada .carta:first-child { margin-left: 0; }
+.jugada > .anim { margin-left: -22px; }
+.jugada > .anim:first-child { margin-left: 0; }
 .jugada.destino { border-color: var(--lamp); background: rgba(255, 207, 107, 0.1); }
 
 .centro { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; gap: 40px; align-items: flex-end; z-index: 2; }
@@ -171,8 +171,8 @@
 .ordenar { display: flex; gap: 6px; }
 .ordenar button, .acciones button { font-size: 16px; padding: 5px 12px; }
 .mano { display: flex; justify-content: center; align-items: flex-end; padding: 32px 30px 6px; min-height: 150px; }
-.mano .carta { margin-left: -14px; }
-.mano .carta:first-child { margin-left: 0; }
+.mano > .anim { margin-left: -14px; }
+.mano > .anim:first-child { margin-left: 0; }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-content: flex-end; }
 .reacciones { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-top: 6px; }
 .reacciones button { font-size: 14px; padding: 3px 8px; border-width: 1px; }
@@ -234,3 +234,4 @@ button:disabled:hover { transform: none; }
 .juego > :not(.fondo-pueblo) { position: relative; z-index: 1; }
 .juego > .vuelos, .juego > .corte-anim, .juego > .banderines, .juego > .cartel, .juego > .fin, .juego > .planilla { position: fixed; z-index: 40; }
 .fondo-pueblo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.3; pointer-events: none; z-index: 0; }
+.anim { flex: none; }

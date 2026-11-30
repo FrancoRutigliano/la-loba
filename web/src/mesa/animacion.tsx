@@ -1,5 +1,56 @@
-import { useEffect, useRef } from "react";
+import { motion, useAnimate, useReducedMotion } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { drawVillage } from "../scene/village";
+
+export type Punto = { x: number; y: number };
+
+export function centro(el: Element | null | undefined): Punto | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+export interface Origen {
+  desde: () => Punto | null;
+  via?: () => Punto | null; // pasa por acá antes de llegar (la gemela que toca la pata)
+  delay?: number; // ms
+}
+
+/**
+ * Envuelve una carta: al aparecer viaja desde `origen` hasta su lugar, y si
+ * después se mueve (ordenar la mano, correr el joker) se desliza sola.
+ */
+export function Entra({ origen, children, id }: { origen?: Origen; children: ReactNode; id?: number }) {
+  const [scope, animate] = useAnimate<HTMLDivElement>();
+  const quieto = useReducedMotion();
+
+  useLayoutEffect(() => {
+    const el = scope.current;
+    if (!el || !origen || quieto) return;
+    const p = origen.desde();
+    const yo = centro(el);
+    if (!p || !yo) return;
+    const v = origen.via?.();
+    const xs = v ? [p.x - yo.x, v.x - yo.x, 0] : [p.x - yo.x, 0];
+    const ys = v ? [p.y - yo.y, v.y - yo.y, 0] : [p.y - yo.y, 0];
+    const delay = (origen.delay ?? 0) / 1000;
+    if (delay > 0) el.style.opacity = "0";
+    animate(
+      el,
+      { x: xs, y: ys, rotate: v ? [-12, 6, 0] : [-8, 0], opacity: delay > 0 ? [0, 1] : [1, 1] },
+      { duration: v ? 0.85 : 0.45, delay, ease: "easeOut" },
+    );
+    // Solo al montar: después la carta ya está en su lugar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    // Dos cajas: la de afuera se desliza al reacomodarse; la de adentro hace el viaje de entrada.
+    <motion.div className="anim" layout="position" data-id={id} transition={{ layout: { duration: 0.3 } }}>
+      <div ref={scope}>{children}</div>
+    </motion.div>
+  );
+}
 
 /** El pueblo de noche, dibujado a mano, de fondo detrás de la mesa. */
 export function FondoPueblo() {

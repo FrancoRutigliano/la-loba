@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
-import { FondoPueblo } from "./animacion";
+import { centro, Entra, FondoPueblo, type Origen, type Punto } from "./animacion";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
@@ -48,6 +48,15 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const [burbujas, setBurbujas] = useState<Record<number, string>>({});
   const [sobre, setSobre] = useState<string | null>(null);
   const arrastre = useRef<Arrastre | null>(null);
+  const mazoRef = useRef<HTMLDivElement>(null);
+  const pozoRef = useRef<HTMLDivElement>(null);
+  const manoRef = useRef<HTMLDivElement>(null);
+  const rectsMano = useRef(new Map<number, Punto>());
+
+  // Cada evento del servidor se anima una sola vez; al entrar o reconectar no se repite.
+  const ev = e.evento ?? null;
+  const seqVisto = useRef<number>(ev?.seq ?? 0);
+  const animar = !!ev && ev.seq > seqVisto.current;
 
   useEffect(() => {
     const t = setInterval(() => setAhora(Date.now()), 250);
@@ -64,6 +73,16 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     if (!puedoRobar) setPozoSel(false);
   }, [puedoRobar]);
 
+  // Dónde estaba cada carta de tu mano, para que salga volando desde ahí.
+  useLayoutEffect(() => {
+    const m = new Map<number, Punto>();
+    manoRef.current?.querySelectorAll<HTMLElement>("[data-id]").forEach((el) => {
+      const p = centro(el);
+      if (p) m.set(Number(el.dataset.id), p);
+    });
+    rectsMano.current = m;
+  });
+
   useEffect(() => {
     if (!reaccion) return;
     const { asiento, tipo } = reaccion;
@@ -75,10 +94,51 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     }), 2600);
   }, [reaccion]);
 
-  const porId = new Map(e.tuMano.map((c) => [c.id, c]));
-  const mano = orden.map((id) => porId.get(id)).filter((c): c is Card => !!c);
-  const elegidas = sel.map((id) => porId.get(id)).filter((c): c is Card => !!c);
   const nombre = (i: number) => e.jugadores[i]?.nombre ?? "?";
+  const lugar = (i: number) => (i === yo ? centro(manoRef.current) : centro(document.querySelector(`[data-asiento="${i}"]`)));
+  // Animaciones que no son de una carta que aparece: vuelos, corte, carteles.
+  useEffect(() => {
+    if (!animar || !ev) return;
+    seqVisto.current = ev.seq;
+    switch (ev.tipo) {
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ev?.seq]);
+
+  // De dónde sale una carta que aparece en la mesa (jugada o pozo).
+  const origenMesa = (id: number): Punto | null => {
+    if (!ev) return null;
+    if (ev.tipo === "levanto_pozo" && ev.carta?.id === id) return centro(pozoRef.current);
+    if (ev.asiento === yo) return rectsMano.current.get(id) ?? centro(manoRef.current);
+    return lugar(ev.asiento);
+  };
+  const origenJugada = (id: number): Origen | undefined =>
+    animar && ev && (ev.tipo === "jugo" || ev.tipo === "levanto_pozo") && ev.jugada?.cards.includes(id)
+      ? { desde: () => origenMesa(id) }
+      : undefined;
+  const origenPozo = (c: Card): Origen | undefined => {
+    if (!animar || !ev) return undefined;
+    if ((ev.tipo === "descarto" || ev.tipo === "tiempo") && ev.carta?.id === c.id) return { desde: () => origenMesa(c.id) };
+    if ((ev.tipo === "jugo" || ev.tipo === "levanto_pozo") && ev.jugada?.kind === "sope_pata" && ev.jugada.cards[0] === c.id) {
+      // La gemela toca la pata y sigue al pozo.
+      const meld = ev.jugada.meld;
+      return { desde: () => origenMesa(c.id), via: () => centro(document.querySelector(`[data-meld="${meld}"]`)) };
+    }
+    return undefined;
+  };
+  const origenMano = (): Origen | undefined => {
+    if (!animar || !ev) return undefined;
+    const mazo = () => centro(mazoRef.current);
+    if ((ev.tipo === "robo" || ev.tipo === "tiempo") && ev.asiento === yo) return { desde: mazo };
+    return undefined;
+  };
+
+  const porId = new Map(e.tuMano.map((c) => [c.id, c]));
+  // Se arma en el mismo render que llega el estado, para que las cartas nuevas se animen.
+  const mano = [...orden.filter((id) => porId.has(id)), ...e.tuMano.map((c) => c.id).filter((id) => !orden.includes(id))]
+    .map((id) => porId.get(id))
+    .filter((c): c is Card => !!c);
+  const elegidas = sel.map((id) => porId.get(id)).filter((c): c is Card => !!c);
   const segs = e.vence ? Math.max(0, Math.ceil((e.vence - ahora) / 1000)) : null;
   const actua = e.fase === "corte" ? e.corta : e.turno;
   const pasar = puedoJugar ? detectarJugada(mano) : null;
@@ -196,6 +256,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const jugada = (m: Meld) => (
     <div
       key={m.id}
+      data-meld={m.id}
       className={`jugada ${m.kind}${sobre === `m${m.id}` ? " destino" : ""}`}
       onDragOver={permitir(`m${m.id}`)}
       onDragLeave={() => setSobre(null)}
@@ -205,19 +266,20 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
       {m.cards.map((c, idx) => {
         const libre = jokerLibre(m, idx) && puedoJugar;
         return (
-          <Carta
-            key={c.id}
-            c={c}
-            mini
-            libre={libre}
-            arrastrable={libre}
-            onDragStart={libre ? (ev) => {
-              arrastre.current = { de: "joker", meld: m.id, id: c.id };
-              ev.dataTransfer.setData("text/plain", "joker");
-            } : undefined}
-            onDragEnd={terminar}
-            titulo={libre ? "Joker libre: arrastralo a la otra punta" : undefined}
-          />
+          <Entra key={c.id} origen={origenJugada(c.id)}>
+            <Carta
+              c={c}
+              mini
+              libre={libre}
+              arrastrable={libre}
+              onDragStart={libre ? (ev) => {
+                arrastre.current = { de: "joker", meld: m.id, id: c.id };
+                ev.dataTransfer.setData("text/plain", "joker");
+              } : undefined}
+              onDragEnd={terminar}
+              titulo={libre ? "Joker libre: arrastralo a la otra punta" : undefined}
+            />
+          </Entra>
         );
       })}
     </div>
@@ -245,7 +307,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
           if (i === yo) return null;
           const ang = angulo((i - yo + n) % n, n);
           return (
-            <div key={i} className={`asiento${actua === i ? " turno" : ""}${j.afuera ? " afuera" : ""}`} style={punto(ang, 42, 36)}>
+            <div key={i} data-asiento={i} className={`asiento${actua === i ? " turno" : ""}${j.afuera ? " afuera" : ""}`} style={punto(ang, 42, 36)}>
               {burbujas[i] && <div className="burbuja">{burbujas[i]}</div>}
               <div className="asiento-nombre">{j.nombre}</div>
               <div className="asiento-datos">{j.puntos} pts · {j.cartas} cartas</div>
@@ -277,31 +339,33 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
         <div className="centro">
           <div className="pila">
             {meTocaCortar ? (
-              <div className="mazo-corte" onClick={clickMazo} title="Hacé clic donde quieras cortar">
+              <div className="mazo-corte" ref={mazoRef} onClick={clickMazo} title="Hacé clic donde quieras cortar">
                 {Array.from({ length: 16 }, (_, x) => <Dorso key={x} />)}
               </div>
             ) : (
-              <div className={`mazo${puedoRobar ? " listo" : ""}`} onClick={puedoRobar ? clickMazo : undefined} title={puedoRobar ? "Robar del mazo" : undefined}>
+              <div ref={mazoRef} className={`mazo${puedoRobar ? " listo" : ""}`} onClick={puedoRobar ? clickMazo : undefined} title={puedoRobar ? "Robar del mazo" : undefined}>
                 {e.mazoCartas > 0 && <><Dorso /><Dorso /><Dorso /></>}
               </div>
             )}
             <span className="etiqueta">Mazo · {e.mazoCartas}</span>
           </div>
           <div className="pila">
-            <div className={`pozo${sobre === "pozo" ? " destino" : ""}`} onDragOver={permitir("pozo")} onDragLeave={() => setSobre(null)} onDrop={soltarEnPozo}>
+            <div ref={pozoRef} className={`pozo${sobre === "pozo" ? " destino" : ""}`} onDragOver={permitir("pozo")} onDragLeave={() => setSobre(null)} onDrop={soltarEnPozo}>
               {e.pozo ? (
-                <Carta
-                  c={e.pozo}
-                  sel={pozoSel}
-                  onClick={puedoRobar ? () => setPozoSel((v) => !v) : undefined}
-                  arrastrable={puedoRobar}
-                  onDragStart={(ev) => {
-                    arrastre.current = { de: "pozo" };
-                    ev.dataTransfer.setData("text/plain", "pozo");
-                  }}
-                  onDragEnd={terminar}
-                  titulo={puedoRobar ? "Usar esta carta en una jugada" : undefined}
-                />
+                <Entra key={e.pozo.id} origen={origenPozo(e.pozo)}>
+                  <Carta
+                    c={e.pozo}
+                    sel={pozoSel}
+                    onClick={puedoRobar ? () => setPozoSel((v) => !v) : undefined}
+                    arrastrable={puedoRobar}
+                    onDragStart={(ev) => {
+                      arrastre.current = { de: "pozo" };
+                      ev.dataTransfer.setData("text/plain", "pozo");
+                    }}
+                    onDragEnd={terminar}
+                    titulo={puedoRobar ? "Usar esta carta en una jugada" : undefined}
+                  />
+                </Entra>
               ) : (
                 <div className="hueco">Pozo</div>
               )}
@@ -313,7 +377,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
 
       <div className="mano-zona">
         <div className="yo">
-          <div className={`asiento yo-placa${actua === yo ? " turno" : ""}`}>
+          <div data-asiento={yo} className={`asiento yo-placa${actua === yo ? " turno" : ""}`}>
             {burbujas[yo] && <div className="burbuja">{burbujas[yo]}</div>}
             <div className="asiento-nombre">{nombre(yo)}</div>
             <div className="asiento-datos">{e.jugadores[yo]?.puntos ?? 0} pts{e.reparte === yo ? " · reparte" : ""}</div>
@@ -325,19 +389,20 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
           </div>
         </div>
 
-        <div className="mano" onDragOver={sobreMano} onDrop={soltarEnMano(null)}>
+        <div className="mano" ref={manoRef} onDragOver={sobreMano} onDrop={soltarEnMano(null)}>
           {mano.map((c) => (
-            <Carta
-              key={c.id}
-              c={c}
-              sel={sel.includes(c.id)}
-              onClick={() => toggle(c.id)}
-              arrastrable
-              onDragStart={(ev) => empezarMano(ev, c.id)}
-              onDragEnd={terminar}
-              onDragOver={sobreMano}
-              onDrop={soltarEnMano(c.id)}
-            />
+            <Entra key={c.id} id={c.id} origen={origenMano()}>
+              <Carta
+                c={c}
+                sel={sel.includes(c.id)}
+                onClick={() => toggle(c.id)}
+                arrastrable
+                onDragStart={(ev) => empezarMano(ev, c.id)}
+                onDragEnd={terminar}
+                onDragOver={sobreMano}
+                onDrop={soltarEnMano(c.id)}
+              />
+            </Entra>
           ))}
         </div>
 
