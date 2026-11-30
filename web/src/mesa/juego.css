@@ -258,3 +258,15 @@ button:disabled:hover { transform: none; }
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 .tapada { perspective: 600px; }
+.fin-fila .nombre { position: relative; }
+.sello {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 0 8px;
+  border: 3px solid #e0675a;
+  border-radius: 4px;
+  color: #e0675a;
+  font-family: var(--font-sign);
+  font-size: 22px;
+  line-height: 1.1;
+}

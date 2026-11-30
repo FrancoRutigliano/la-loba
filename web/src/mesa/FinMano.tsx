@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import type { Estado } from "../protocol/types";
 import { ir } from "../nav";
 import { Carta } from "./Carta";
@@ -19,7 +20,17 @@ export default function FinMano({ e, send }: { e: Estado; send: (type: string, d
         <h2 id="fin-titulo">{titulo}</h2>
         {e.jugadores.map((j, i) => (
           <div key={i} className={`fin-fila${i === e.ganadorMano || i === e.ganador ? " gano" : ""}`}>
-            <span className="nombre">{j.nombre}{j.afuera ? " (afuera)" : ""}</span>
+            <span className="nombre">
+              {j.nombre}
+              {j.afuera && (j.puntos - (fila[i] ?? 0) < 100 ? (
+                // Quedó afuera en esta mano: el sello cae como un golpe.
+                <motion.span className="sello" initial={{ scale: 2.6, opacity: 0, rotate: -30 }} animate={{ scale: 1, opacity: 1, rotate: -12 }} transition={{ delay: 0.5, type: "spring", stiffness: 300, damping: 14 }}>
+                  AFUERA
+                </motion.span>
+              ) : (
+                <span className="sello" style={{ rotate: "-12deg", opacity: 0.6 }}>AFUERA</span>
+              ))}
+            </span>
             <span className="cartas">{(e.manosFinales?.[i] ?? []).map((c) => <Carta key={c.id} c={c} mini />)}</span>
             <span className="pts">{fila[i] > 0 ? `+${fila[i]}` : fila[i] < 0 ? fila[i] : "0"}<small> · {j.puntos}</small></span>
           </div>
