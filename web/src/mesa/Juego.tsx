@@ -3,6 +3,7 @@ import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
+import Planilla from "./Planilla";
 
 type Send = (type: string, data?: unknown) => void;
 type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" } | { de: "joker"; meld: number; id: number };
@@ -40,6 +41,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const [sel, setSel] = useState<number[]>([]);
   const [pozoSel, setPozoSel] = useState(false);
   const [orden, setOrden] = useState<number[]>([]);
+  const [verPlanilla, setVerPlanilla] = useState(false);
   const [ahora, setAhora] = useState(() => Date.now());
   const [burbujas, setBurbujas] = useState<Record<number, string>>({});
   const [sobre, setSobre] = useState<string | null>(null);
@@ -230,6 +232,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
           {e.ultimoCorte?.exact && e.fase !== "corte" && e.planilla.length === e.mano && <b>¡{nombre(e.ultimoCorte.player)} cortó justo! −30 · </b>}
           {indicacion}
         </div>
+        <button type="button" onClick={() => setVerPlanilla((v) => !v)}>Planilla</button>
       </header>
 
       <div className="tapete-zona">
@@ -354,6 +357,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
         </div>
       </div>
 
+      {verPlanilla && <Planilla e={e} cerrar={() => setVerPlanilla(false)} />}
     </div>
   );
 }

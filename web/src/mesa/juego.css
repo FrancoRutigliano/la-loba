@@ -179,6 +179,31 @@
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 button:disabled:hover { transform: none; }
 
+/* ---------- Planilla ---------- */
+.planilla {
+  position: fixed;
+  top: 60px;
+  right: 20px;
+  z-index: 20;
+  width: min(440px, 90vw);
+  max-height: calc(100vh - 100px);
+  overflow: auto;
+  background: #f7f3e6 repeating-linear-gradient(#f7f3e6 0 27px, #b9c9e6 27px 28px);
+  color: #1c2747;
+  border-left: 3px solid #d14b5c;
+  padding: 14px 18px 18px 26px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  transform: rotate(0.5deg);
+  font-family: var(--font-hand);
+}
+.planilla h2 { font-family: var(--font-sign); font-size: 38px; margin: 0; }
+.planilla table { width: 100%; border-collapse: collapse; font-size: 20px; font-variant-numeric: tabular-nums; }
+.planilla th, .planilla td { padding: 0 6px; text-align: right; line-height: 28px; }
+.planilla th:first-child, .planilla td:first-child { text-align: left; }
+.planilla .total td { border-top: 2px solid #1c2747; font-weight: 700; }
+.planilla .afuera { text-decoration: line-through; color: #d14b5c; }
+.planilla .cerrar { float: right; color: #1c2747; border-color: #1c2747; font-size: 16px; padding: 3px 10px; }
+.planilla .nota { margin: 8px 0 0; font-size: 16px; color: #55607f; }
 
 
 /* ---------- Lobby ---------- */
