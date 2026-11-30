@@ -34,10 +34,16 @@ func TestNewEscalera(t *testing.T) {
 		{"larga", 5, "5♣ 6♣ 7♣ 8♣ 9♣ 10♣", nil},
 		{"no da la vuelta", 13, "K♥ A♥ 2♥", ErrEscaleraRange},
 		{"As en el medio", 0, "K♥ A♥ 2♥", ErrEscaleraRange},
+		{"joker en el medio", 3, "3♥ JK1 5♥", nil},
+		{"joker en la punta", 3, "3♥ 4♥ JK1", nil},
+		{"jokers separados", 1, "A♥ JK1 3♥ 4♥ JK2 6♥", nil},
+		{"dos jokers seguidos", 1, "JK1 JK2 3♥", ErrJokersTogether},
+		{"pocas reales", 2, "JK1 3♥ JK2", ErrFewRealCards},
 		{"mezcla palos", 3, "3♥ 4♠ 5♥", ErrEscaleraSuit},
 		{"no seguidas", 3, "3♥ 5♥ 6♥", ErrEscaleraSeq},
 		{"start mal", 4, "3♥ 4♥ 5♥", ErrEscaleraSeq},
 		{"corta", 3, "3♥ 4♥", ErrEscaleraShort},
+		{"pasa el As", 13, "K♥ JK1 JK2", ErrEscaleraRange},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

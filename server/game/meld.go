@@ -58,8 +58,16 @@ func validateEscalera(start int, cards []Card) error {
 		return ErrEscaleraRange
 	}
 	var suit Suit
+	real := 0
 	for i, c := range cards {
 		v := start + i
+		if c.IsJoker() {
+			if i > 0 && cards[i-1].IsJoker() {
+				return ErrJokersTogether
+			}
+			continue
+		}
+		real++
 		if suit == Joker {
 			suit = c.Suit
 		} else if c.Suit != suit {
@@ -71,6 +79,9 @@ func validateEscalera(start int, cards []Card) error {
 		case c.Rank != 1 && c.Rank != v:
 			return ErrEscaleraSeq
 		}
+	}
+	if real < 2 {
+		return ErrFewRealCards
 	}
 	return nil
 }
