@@ -246,3 +246,16 @@ func TestMazoAgotado(t *testing.T) {
 		t.Fatalf("mazo %d, mano %d", len(g.Deck), len(g.Players[0].Hand))
 	}
 }
+
+func TestLevantarGemelaYSoparla(t *testing.T) {
+	// Vale levantar del pozo la gemela de una pata y soparla: vuelve al pozo.
+	g := table(t, "2♣", "9♦ K♥'", "3♠ 4♠", "K♠ K♥ K♦ 5♥")
+	pata := lay(g, 1, ok(NewPata(cs("K♠ K♥ K♦"))))
+	wantErr(t, g.TakePozo(0, Play{Kind: PlaySopePata, Meld: pata, Cards: ids("K♥'")}), nil)
+	if top, _ := g.PozoTop(); top != c("K♥'") || len(g.Pozo) != 2 {
+		t.Fatalf("pozo %s", handString(g.Pozo))
+	}
+	if g.Phase != PhasePlay || len(g.Players[0].Hand) != 2 || len(g.Deck) != 1 {
+		t.Fatalf("fase %s, mano %d, mazo %d", g.Phase, len(g.Players[0].Hand), len(g.Deck))
+	}
+}
