@@ -20,6 +20,7 @@ type Phase string
 const (
 	PhaseCut  Phase = "corte" // el que corta tiene que cortar
 	PhaseDraw Phase = "robar" // el del turno roba (o levanta del pozo)
+	PhasePlay Phase = "jugar" // baja, sopa y termina tirando
 )
 
 // Player is one seat at the table. Seats are in playing order, which goes
@@ -128,6 +129,33 @@ func (g *Game) Cut(player int, pos float64) (CutResult, error) {
 	return res, nil
 }
 
+// DrawDeck takes the top card of the deck.
+func (g *Game) DrawDeck(player int) error {
+	if err := g.checkTurn(player, PhaseDraw); err != nil {
+		return err
+	}
+	p := g.Players[player]
+	p.Hand = append(p.Hand, g.pop())
+	g.Phase = PhasePlay
+	return nil
+}
+
+// Discard throws a card to the pozo and ends the turn.
+func (g *Game) Discard(player, cardID int) error {
+	if err := g.checkTurn(player, PhasePlay); err != nil {
+		return err
+	}
+	p := g.Players[player]
+	i := slices.IndexFunc(p.Hand, func(c Card) bool { return c.ID == cardID })
+	if i < 0 {
+		return ErrCardNotInHand
+	}
+	g.Pozo = append(g.Pozo, p.Hand[i])
+	p.Hand = slices.Delete(p.Hand, i, i+1)
+	g.advanceTurn()
+	return nil
+}
+
 func (g *Game) startRound() {
 	g.Round++
 	g.Deck = NewDeck()
@@ -140,6 +168,21 @@ func (g *Game) startRound() {
 	g.LastCut = nil
 	g.Turn = g.Cutter()
 	g.Phase = PhaseCut
+}
+
+func (g *Game) checkTurn(player int, phase Phase) error {
+	if player != g.Turn {
+		return ErrNotYourTurn
+	}
+	if g.Phase != phase {
+		return ErrWrongPhase
+	}
+	return nil
+}
+
+func (g *Game) advanceTurn() {
+	g.Turn = g.nextActive(g.Turn)
+	g.Phase = PhaseDraw
 }
 
 func (g *Game) nextActive(i int) int {

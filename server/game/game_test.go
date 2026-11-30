@@ -86,3 +86,18 @@ func TestCutExact(t *testing.T) {
 		t.Fatalf("exactos %d, normales %d: el margen al azar no está funcionando", exact, normal)
 	}
 }
+
+func TestTurnOrder(t *testing.T) {
+	g := table(t, "2♣ 3♣ 4♣", "9♦", "5♠ 6♠", "5♥ 6♥", "5♦ 6♦")
+	wantErr(t, g.DrawDeck(1), ErrNotYourTurn)
+	wantErr(t, g.Discard(0, c("5♠").ID), ErrWrongPhase) // primero se roba
+	wantErr(t, g.DrawDeck(0), nil)
+	wantErr(t, g.DrawDeck(0), ErrWrongPhase)
+	wantErr(t, g.Discard(0, c("5♠").ID), nil)
+	if g.Turn != 1 || g.Phase != PhaseDraw {
+		t.Fatalf("turno %d fase %s", g.Turn, g.Phase)
+	}
+	if top, _ := g.PozoTop(); top != c("5♠") {
+		t.Fatalf("pozo = %s", top)
+	}
+}

@@ -44,6 +44,28 @@ func ids(s string) []int {
 	return out
 }
 
+// table builds a game already dealt, with player 0 about to draw. hands[i]
+// is the hand of player i; the deck and pozo are given top-last.
+func table(t *testing.T, deck, pozo string, hands ...string) *Game {
+	t.Helper()
+	names := make([]string, len(hands))
+	for i := range hands {
+		names[i] = "J" + strconv.Itoa(i)
+	}
+	g, err := New(names, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, h := range hands {
+		g.Players[i].Hand = cs(h)
+	}
+	g.Deck, g.Pozo = cs(deck), cs(pozo)
+	g.Dealer = len(hands) - 1
+	g.Turn = 0
+	g.Phase = PhaseDraw
+	return g
+}
+
 // ok unwraps a meld constructor, panicking on a bad test fixture.
 func ok(m Meld, err error) Meld {
 	if err != nil {
