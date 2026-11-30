@@ -94,6 +94,22 @@
 .insignias { display: flex; gap: 6px; justify-content: center; font-size: 13px; margin-top: 4px; }
 .insignias span { background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 0 8px; }
 .insignias .gris { color: #ff9a8b; }
+.reloj {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--lamp);
+  color: #2a1f14;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
 
 .jugadas-de {
   position: absolute;

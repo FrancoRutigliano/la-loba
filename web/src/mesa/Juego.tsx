@@ -31,8 +31,14 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   const [sel, setSel] = useState<number[]>([]);
   const [pozoSel, setPozoSel] = useState(false);
   const [orden, setOrden] = useState<number[]>([]);
+  const [ahora, setAhora] = useState(() => Date.now());
   const [sobre, setSobre] = useState<string | null>(null);
   const arrastre = useRef<Arrastre | null>(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setAhora(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
 
   // Tu orden de la mano se respeta; las cartas nuevas van al final.
   useEffect(() => {
@@ -48,6 +54,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   const mano = orden.map((id) => porId.get(id)).filter((c): c is Card => !!c);
   const elegidas = sel.map((id) => porId.get(id)).filter((c): c is Card => !!c);
   const nombre = (i: number) => e.jugadores[i]?.nombre ?? "?";
+  const segs = e.vence ? Math.max(0, Math.ceil((e.vence - ahora) / 1000)) : null;
   const actua = e.fase === "corte" ? e.corta : e.turno;
   const pasar = puedoJugar ? detectarJugada(mano) : null;
 
@@ -223,6 +230,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
                 {!j.conectado && <span className="gris">desconectado</span>}
                 {j.afuera && <span>afuera</span>}
               </div>
+              {actua === i && segs !== null && <div className="reloj">{segs}</div>}
             </div>
           );
         })}
@@ -280,6 +288,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
           <div className={`asiento yo-placa${actua === yo ? " turno" : ""}`}>
             <div className="asiento-nombre">{nombre(yo)}</div>
             <div className="asiento-datos">{e.jugadores[yo]?.puntos ?? 0} pts{e.reparte === yo ? " · reparte" : ""}</div>
+            {actua === yo && segs !== null && <div className="reloj">{segs}</div>}
           </div>
           <div className="ordenar">
             <button type="button" onClick={() => setOrden(ordenarPorPalo(mano).map((c) => c.id))}>Por palo</button>
