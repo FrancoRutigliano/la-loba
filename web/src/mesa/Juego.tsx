@@ -25,6 +25,7 @@ const angulo = (k: number, n: number) => ((90 - (k * 360) / n) * Math.PI) / 180;
 const punto = (ang: number, rx: number, ry: number) => ({ left: `${50 + rx * Math.cos(ang)}%`, top: `${47 + ry * Math.sin(ang)}%` });
 
 const PAUSA_CORTE = 750; // ms del ritual del corte antes de repartir
+const PASO_REPARTO = 45; // ms entre carta y carta al repartir
 
 interface Props {
   e: Estado;
@@ -101,6 +102,13 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
 
   const nombre = (i: number) => e.jugadores[i]?.nombre ?? "?";
   const lugar = (i: number) => (i === yo ? centro(manoRef.current) : centro(document.querySelector(`[data-asiento="${i}"]`)));
+  // Orden en que se reparte: desde el que corta, salteando a los que quedaron afuera.
+  const reparto: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const s = (e.corta + k) % n;
+    if (!e.jugadores[s]?.afuera) reparto.push(s);
+  }
+
   // Animaciones que no son de una carta que aparece: vuelos, corte, carteles.
   useEffect(() => {
     if (!animar || !ev) return;
@@ -114,6 +122,10 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     switch (ev.tipo) {
       case "corte":
         if (mazo) setCorte({ en: mazo, exacto: ev.exacto ?? false, seq: ev.seq });
+        reparto.forEach((s, j) => {
+          if (s === yo) return;
+          for (let k = 0; k < 9; k++) volar(s, PAUSA_CORTE + (k * reparto.length + j) * PASO_REPARTO);
+        });
         break;
       case "robo":
       case "tiempo":
@@ -150,9 +162,14 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     }
     return undefined;
   };
-  const origenMano = (): Origen | undefined => {
+  const origenMano = (c: Card): Origen | undefined => {
     if (!animar || !ev) return undefined;
     const mazo = () => centro(mazoRef.current);
+    if (ev.tipo === "corte") {
+      const k = e.tuMano.findIndex((x) => x.id === c.id);
+      const j = reparto.indexOf(yo);
+      return { desde: mazo, delay: PAUSA_CORTE + (k * reparto.length + j) * PASO_REPARTO };
+    }
     if ((ev.tipo === "robo" || ev.tipo === "tiempo") && ev.asiento === yo) return { desde: mazo };
     return undefined;
   };
@@ -415,7 +432,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
 
         <div className="mano" ref={manoRef} onDragOver={sobreMano} onDrop={soltarEnMano(null)}>
           {mano.map((c) => (
-            <Entra key={c.id} id={c.id} origen={origenMano()}>
+            <Entra key={c.id} id={c.id} origen={origenMano(c)}>
               <Carta
                 c={c}
                 sel={sel.includes(c.id)}
