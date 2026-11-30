@@ -1,0 +1,307 @@
+<title>Proyecto Lucero</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
+<style>
+/* Layout: una hoja de cuaderno cuadriculado con margen rojo; preguntas en una columna, cada una como un renglón de notas. */
+:root {
+  --paper: #f6f8fc;
+  --grid: #dde4f2;
+  --ink: #1c2747;
+  --ink-soft: #55607f;
+  --pen: #2442a3;
+  --pen-wash: #e3e9fb;
+  --margin: #d14b5c;
+  --card: #ffffffcc;
+  --ok: #1f7a4d;
+  --font-hand: "Kalam", "Comic Sans MS", cursive;
+  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #131826; --grid: #1f2638; --ink: #dfe5f4; --ink-soft: #9aa5c2;
+    --pen: #93aaff; --pen-wash: #1f2a4d; --margin: #e27c89; --card: #181e2fcc; --ok: #6fd3a0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #131826; --grid: #1f2638; --ink: #dfe5f4; --ink-soft: #9aa5c2;
+  --pen: #93aaff; --pen-wash: #1f2a4d; --margin: #e27c89; --card: #181e2fcc; --ok: #6fd3a0;
+  color-scheme: dark;
+}
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-block: 40px 120px;
+  padding-left: 28px;
+  border-left: 2px solid var(--margin);
+  display: grid;
+  gap: 28px;
+}
+header { display: grid; gap: 6px; }
+.eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; }
+h1 { font-family: var(--font-hand); font-weight: 700; font-size: clamp(34px, 7vw, 48px); line-height: 1.05; margin: 0; color: var(--pen); text-wrap: balance; }
+.lede { margin: 0; max-width: 62ch; color: var(--ink-soft); }
+.qs { display: grid; gap: 20px; }
+.q {
+  background: var(--card);
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  padding: 18px 18px 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.q h2 { margin: 0; font-family: var(--font-hand); font-size: 24px; line-height: 1.2; font-weight: 700; display: flex; gap: 10px; align-items: baseline; text-wrap: balance; }
+.q h2 .n { color: var(--margin); font-size: 18px; flex: none; font-variant-numeric: tabular-nums; }
+.q p { margin: 0; max-width: 65ch; }
+.opts { display: grid; gap: 8px; }
+.opt {
+  display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start;
+  padding: 10px 12px; border-radius: 6px; border: 1px solid var(--grid); cursor: pointer;
+  background: var(--paper);
+}
+.opt:hover { border-color: var(--pen); }
+.opt:has(input:checked) { border-color: var(--pen); background: var(--pen-wash); }
+.opt input { margin-top: 4px; accent-color: var(--pen); width: 18px; height: 18px; }
+.opt input:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.rec { display: inline-block; margin-left: 6px; font-family: var(--font-hand); color: var(--pen); font-size: 15px; }
+label.note { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft); font-weight: 600; }
+textarea {
+  font: inherit; font-size: 15px; color: var(--ink); background: var(--paper);
+  border: 1px dashed var(--ink-soft); border-radius: 6px; padding: 8px 10px; min-height: 44px; resize: vertical; width: 100%; box-sizing: border-box;
+}
+textarea:focus-visible { outline: 2px solid var(--pen); outline-offset: 1px; border-style: solid; }
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: var(--paper); border-top: 1px solid var(--grid);
+}
+.bar-inner { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.status { font-size: 14px; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-soft); flex: none; }
+.status[data-s="ok"] .dot { background: var(--ok); }
+.status[data-s="ok"] { color: var(--ok); }
+.status[data-s="err"] .dot { background: var(--margin); }
+.status[data-s="err"] { color: var(--margin); }
+.progress { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+button {
+  font: inherit; font-weight: 700; font-size: 15px; border-radius: 6px; padding: 9px 16px; cursor: pointer;
+  border: 1.5px solid var(--pen); background: var(--pen); color: var(--paper);
+}
+button.ghost { background: transparent; color: var(--pen); }
+button:focus-visible { outline: 2px solid var(--margin); outline-offset: 2px; }
+#copybox { width: 100%; font-size: 13px; }
+@media (max-width: 480px) { .sheet { padding-left: 14px; } .q { padding: 14px; } }
+@media (prefers-reduced-motion: no-preference) { .opt { transition: border-color .15s, background-color .15s; } }
+</style>
+
+<main class="sheet">
+  <header>
+    <span class="eyebrow">Cuaderno de reglas · ronda 1</span>
+    <h1>Proyecto Lucero</h1>
+    <p class="lede">Marcá cómo se juega de verdad. La opción con ✎ es la que propuse yo. Si en el pueblo se juega distinto, elegí otra o escribilo en la nota. Se guarda solo.</p>
+  </header>
+  <div id="qs" class="qs"></div>
+  <section class="q" aria-labelledby="extra-h">
+    <h2 id="extra-h"><span class="n">+</span>Algo más que tenga que saber</h2>
+    <p>Jugadas especiales, dichos del pueblo, quién arranca, lo que sea.</p>
+    <textarea id="extra" rows="4" aria-labelledby="extra-h"></textarea>
+  </section>
+  <textarea id="copybox" rows="6" readonly hidden aria-label="Respuestas en texto"></textarea>
+</main>
+
+<div class="bar">
+  <div class="bar-inner">
+    <div class="status" id="status" data-s="idle"><span class="dot"></span><span id="status-t">Conectando…</span> · <span class="progress" id="progress">0/12</span></div>
+    <div class="btns">
+      <button type="button" class="ghost" id="copy">Copiar respuestas</button>
+      <button type="button" id="save">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const QS = [
+  { id: "mazo", t: "Mazo", b: "¿Con qué cartas se juega?", o: [
+    ["2fr+jk", "2 mazos franceses + 4 comodines (108 cartas)", true],
+    ["2fr", "2 mazos franceses, sin comodines"],
+    ["esp", "Baraja española"] ] },
+  { id: "reparto", t: "Reparto", b: "¿Cuántas cartas recibe cada uno? El resto queda como mazo y se da vuelta una para empezar el pozo.", o: [
+    ["9", "9 cartas cada uno", true],
+    ["7", "7 cartas cada uno"],
+    ["otro", "Otra cantidad (anotala)"] ] },
+  { id: "pozo", t: "Robar del pozo", b: "El turno es: robar 1 (del mazo o la de arriba del pozo), bajar o acomodar si querés, y descartar 1. ¿La del pozo se puede tomar libremente?", o: [
+    ["libre", "Sí, se toma libremente", true],
+    ["usar", "Si la tomás, tenés que usarla ese mismo turno"],
+    ["otro", "Otra regla (anotala)"] ] },
+  { id: "pierna", t: "Piernas", b: "3 o 4 cartas del mismo número. Como hay dos mazos, ¿se pueden repetir palos?", o: [
+    ["sin-repetir", "3 o 4 cartas, sin repetir palo", true],
+    ["repetir", "Se pueden repetir palos"],
+    ["otro", "Otra regla (anotala)"] ] },
+  { id: "escalera", t: "Escaleras y el As", b: "3 o más cartas seguidas del mismo palo. ¿Dónde vale el As?", o: [
+    ["ambos", "Abajo (A-2-3) o arriba (Q-K-A), sin dar la vuelta", true],
+    ["vuelta", "También puede dar la vuelta (K-A-2)"],
+    ["abajo", "Solo abajo"] ] },
+  { id: "comodin", t: "Comodines", b: "¿Qué cartas son comodín y cómo se usan?", o: [
+    ["jk-cambio", "Solo los jokers, máximo 1 por juego, y se pueden cambiar por la carta real", true],
+    ["jk-fijo", "Solo los jokers, pero una vez bajados no se cambian"],
+    ["jk-2", "Los jokers y los 2"],
+    ["otro", "Otra regla (anotala)"] ] },
+  { id: "bajada", t: "Primera bajada", b: "¿Hace falta un mínimo para bajar por primera vez?", o: [
+    ["sin", "No, se baja cuando quieras", true],
+    ["min", "Sí, hay un mínimo (anotá cuál)"] ] },
+  { id: "acomodar", t: "Acomodar en juegos ajenos", b: "¿Podés agregar cartas a lo que bajaron los demás?", o: [
+    ["despues", "Sí, pero solo después de haber bajado algo vos", true],
+    ["siempre", "Sí, en cualquier momento"],
+    ["nunca", "No, cada uno acomoda solo en lo suyo"] ] },
+  { id: "cortar", t: "Cortar", b: "La mano termina cuando alguien se queda sin cartas. ¿Tiene que terminar descartando?", o: [
+    ["descarta", "Sí, se corta descartando la última carta", true],
+    ["sin", "Se puede cortar bajando todo, sin descartar"] ] },
+  { id: "deuna", t: "Cerrar de una", b: "Si alguien baja las 9 de una sola vez, sin haber bajado antes, ¿qué pasa?", o: [
+    ["doble", "A los demás se les cuentan los puntos al doble", true],
+    ["resta", "El que cierra se resta puntos"],
+    ["nada", "Nada especial"],
+    ["otro", "Otra cosa (anotala)"] ] },
+  { id: "puntos", t: "Puntaje", b: "Los que no cortaron suman lo que les quedó en la mano. ¿Cuánto vale cada carta y a cuánto se pierde?", o: [
+    ["std", "Números su valor, J/Q/K 10, As 15, joker 25. Con 101 quedás afuera", true],
+    ["otro", "Otros valores o límite (anotalos)"] ] },
+  { id: "jugadores", t: "Jugadores y reenganche", b: "¿Cuántos juegan y se puede volver a entrar después de quedar afuera?", o: [
+    ["2a6-no", "De 2 a 6 con un link para invitar; sin reenganche por ahora", true],
+    ["2a6-si", "De 2 a 6, y sí hay reenganche (anotá cómo)"],
+    ["solo2", "Solo de a 2"] ] },
+];
+
+const state = { answers: {}, extra: "" };
+const $ = (id) => document.getElementById(id);
+
+QS.forEach((q, i) => {
+  const sec = document.createElement("section");
+  sec.className = "q";
+  sec.setAttribute("aria-labelledby", "h-" + q.id);
+  const h = document.createElement("h2");
+  h.id = "h-" + q.id;
+  const n = document.createElement("span"); n.className = "n"; n.textContent = String(i + 1).padStart(2, "0");
+  h.append(n, document.createTextNode(q.t));
+  const p = document.createElement("p"); p.textContent = q.b;
+  const opts = document.createElement("div"); opts.className = "opts"; opts.setAttribute("role", "radiogroup"); opts.setAttribute("aria-labelledby", h.id);
+  q.o.forEach(([val, label, rec]) => {
+    const lab = document.createElement("label"); lab.className = "opt";
+    const inp = document.createElement("input"); inp.type = "radio"; inp.name = q.id; inp.value = val; inp.id = q.id + "-" + val;
+    inp.addEventListener("change", () => setAnswer(q.id, { choice: val }, false));
+    const span = document.createElement("span"); span.textContent = label;
+    if (rec) { const r = document.createElement("span"); r.className = "rec"; r.textContent = "✎ propuesta"; span.append(r); }
+    lab.append(inp, span); opts.append(lab);
+  });
+  const note = document.createElement("label"); note.className = "note";
+  note.append(document.createTextNode("Nota"));
+  const ta = document.createElement("textarea"); ta.id = "note-" + q.id; ta.rows = 1;
+  ta.addEventListener("input", () => setAnswer(q.id, { note: ta.value }, true));
+  note.append(ta);
+  sec.append(h, p, opts, note);
+  $("qs").append(sec);
+});
+$("extra").addEventListener("input", (e) => { state.extra = e.target.value; dirty(true); });
+
+function setAnswer(id, patch, typing) {
+  state.answers[id] = Object.assign({}, state.answers[id] || {}, patch);
+  dirty(typing);
+}
+function progress() {
+  const n = QS.filter(q => state.answers[q.id] && state.answers[q.id].choice).length;
+  $("progress").textContent = n + "/" + QS.length;
+}
+function setStatus(s, t) { $("status").dataset.s = s; $("status-t").textContent = t; }
+
+function applyState(data) {
+  state.answers = Object.assign({}, data.answers || {});
+  state.extra = data.extra || "";
+  QS.forEach(q => {
+    const a = state.answers[q.id] || {};
+    document.querySelectorAll('input[name="' + q.id + '"]').forEach(inp => { inp.checked = inp.value === a.choice; });
+    const ta = $("note-" + q.id); if (document.activeElement !== ta) ta.value = a.note || "";
+  });
+  if (document.activeElement !== $("extra")) $("extra").value = state.extra;
+  progress();
+}
+
+function asText() {
+  const lines = QS.map((q, i) => {
+    const a = state.answers[q.id] || {};
+    const opt = q.o.find(o => o[0] === a.choice);
+    return (i + 1) + ". " + q.t + ": " + (opt ? opt[1] : "(sin responder)") + (a.note ? " | Nota: " + a.note : "");
+  });
+  if (state.extra) lines.push("Extra: " + state.extra);
+  return lines.join("\n");
+}
+
+let ref = null, timer = null, saving = false, pending = false, lastJson = "";
+function dirty(typing) {
+  progress();
+  clearTimeout(timer);
+  setStatus("idle", "Sin guardar");
+  timer = setTimeout(save, typing ? 1200 : 300);
+}
+async function save() {
+  clearTimeout(timer); timer = null;
+  if (!ref) { setStatus("err", "No se puede guardar acá. Usá “Copiar respuestas”."); return; }
+  const body = { answers: state.answers, extra: state.extra };
+  const json = JSON.stringify(body);
+  if (json === lastJson) { setStatus("ok", "Guardado"); return; }
+  if (saving) { pending = true; return; }
+  saving = true; setStatus("idle", "Guardando…");
+  try {
+    await ref.set(Object.assign({ updatedAt: new Date().toISOString() }, body));
+    lastJson = json; setStatus("ok", "Guardado");
+  } catch (e) {
+    setStatus("err", e && e.code === "invalid_argument" ? "Esta hoja es de solo lectura para vos." : "No se pudo guardar. Tocá Guardar de nuevo.");
+  } finally {
+    saving = false;
+    if (pending) { pending = false; save(); }
+  }
+}
+$("save").addEventListener("click", save);
+$("copy").addEventListener("click", () => {
+  const txt = asText();
+  const box = $("copybox");
+  navigator.clipboard.writeText(txt).then(
+    () => setStatus("ok", "Copiado"),
+    () => { box.hidden = false; box.value = txt; box.focus(); box.select(); setStatus("idle", "Copialo desde el recuadro"); }
+  );
+});
+progress();
+
+(async () => {
+  const loadTimer = setTimeout(() => setStatus("err", "No llego a la base todavía. Podés seguir y guardar después."), 10000);
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch { db = null; }
+  if (!db) { clearTimeout(loadTimer); setStatus("err", "Sin guardado en esta vista. Usá “Copiar respuestas”."); return; }
+  ref = db.doc("respuestas/ronda1");
+  ref.onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) clearTimeout(loadTimer);
+    if (snap.exists) {
+      const d = snap.data();
+      const incoming = JSON.stringify({ answers: d.answers || {}, extra: d.extra || "" });
+      if (!snap.metadata.hasPendingWrites && !timer && !saving && incoming !== lastJson) { lastJson = incoming; applyState(d); }
+      if (!timer && !saving) setStatus("ok", "Guardado");
+    } else if (!snap.metadata.fromCache) {
+      setStatus("idle", "Todavía no hay respuestas");
+    }
+  }, () => { clearTimeout(loadTimer); setStatus("err", "Se cortó la conexión. Recargá para seguir guardando."); });
+})();
+</script>
