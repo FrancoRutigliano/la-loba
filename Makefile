@@ -12,7 +12,7 @@ dev-web:
 
 test:
 	cd server && go vet ./... && go test ./...
-	cd web && npm run typecheck
+	cd web && npm run typecheck && npm test
 
 # Regenera web/src/protocol/types.ts desde server/protocol
 types:
