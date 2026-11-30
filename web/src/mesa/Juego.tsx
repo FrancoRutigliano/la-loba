@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
-import { centro, Corte, Entra, FondoPueblo, Vuelos, type Origen, type Punto, type Vuelo } from "./animacion";
+import { Cartel, centro, Corte, Entra, FondoPueblo, Vuelos, type Origen, type Punto, type Vuelo } from "./animacion";
 import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
@@ -52,6 +52,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const [sobre, setSobre] = useState<string | null>(null);
   const [vuelos, setVuelos] = useState<Vuelo[]>([]);
   const [corte, setCorte] = useState<{ en: Punto; exacto: boolean; seq: number } | null>(null);
+  const [cartel, setCartel] = useState<string | null>(null);
   const arrastre = useRef<Arrastre | null>(null);
   const mazoRef = useRef<HTMLDivElement>(null);
   const pozoRef = useRef<HTMLDivElement>(null);
@@ -122,6 +123,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     switch (ev.tipo) {
       case "corte":
         if (mazo) setCorte({ en: mazo, exacto: ev.exacto ?? false, seq: ev.seq });
+        if (ev.exacto) setCartel(`¡${nombre(ev.asiento)} cortó justo! −30`);
         reparto.forEach((s, j) => {
           if (s === yo) return;
           for (let k = 0; k < 9; k++) volar(s, PAUSA_CORTE + (k * reparto.length + j) * PASO_REPARTO);
@@ -130,6 +132,12 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
       case "robo":
       case "tiempo":
         if (ev.asiento !== yo) volar(ev.asiento, 0);
+        break;
+      case "tapo":
+        setCartel(`¡${nombre(ev.asiento)} tapó el pozo!`);
+        break;
+      case "nueva_mano":
+        setCartel(`Mano ${e.mano}`);
         break;
     }
     if (nuevos.length) setVuelos((v) => [...v, ...nuevos]);
@@ -140,6 +148,11 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     const t = setTimeout(() => setCorte(null), corte.exacto ? 2200 : PAUSA_CORTE);
     return () => clearTimeout(t);
   }, [corte]);
+  useEffect(() => {
+    if (!cartel) return;
+    const t = setTimeout(() => setCartel(null), 1800);
+    return () => clearTimeout(t);
+  }, [cartel]);
 
   // De dónde sale una carta que aparece en la mesa (jugada o pozo).
   const origenMesa = (id: number): Punto | null => {
@@ -334,10 +347,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
           <b>Mesa {e.codigo}</b> · Mano {e.mano}
           {!conectado && <span className="alerta"> · reconectando…</span>}
         </div>
-        <div className="indicacion" aria-live="polite">
-          {e.ultimoCorte?.exact && e.fase !== "corte" && e.planilla.length === e.mano && <b>¡{nombre(e.ultimoCorte.player)} cortó justo! −30 · </b>}
-          {indicacion}
-        </div>
+        <div className="indicacion" aria-live="polite">{indicacion}</div>
         <button type="button" onClick={() => setVerPlanilla((v) => !v)}>Planilla</button>
       </header>
 
@@ -468,6 +478,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
 
       <Vuelos vuelos={vuelos} quitar={(id) => setVuelos((v) => v.filter((x) => x.id !== id))} />
       {corte && <Corte key={corte.seq} en={corte.en} />}
+      <Cartel texto={cartel} />
       {verPlanilla && <Planilla e={e} cerrar={() => setVerPlanilla(false)} />}
       {(e.fase === "fin_mano" || e.fase === "fin_partida") && <FinMano e={e} send={send} />}
     </div>

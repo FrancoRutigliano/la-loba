@@ -1,4 +1,4 @@
-import { motion, useAnimate, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Card } from "../protocol/game";
 import { drawVillage } from "../scene/village";
@@ -98,6 +98,27 @@ export function Corte({ en }: { en: Punto }) {
         <Dorso />
       </motion.div>
     </div>
+  );
+}
+
+/** Cartel grande y breve en el medio de la mesa. */
+export function Cartel({ texto }: { texto: string | null }) {
+  return (
+    <AnimatePresence>
+      {texto && (
+        <motion.div
+          key={texto}
+          className="cartel"
+          role="status"
+          initial={{ scale: 0.4, opacity: 0, rotate: -8 }}
+          animate={{ scale: 1, opacity: 1, rotate: -3 }}
+          exit={{ scale: 1.15, opacity: 0 }}
+          transition={{ type: "spring", stiffness: 260, damping: 16 }}
+        >
+          {texto}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 

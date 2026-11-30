@@ -240,3 +240,18 @@ button:disabled:hover { transform: none; }
 .corte-anim { pointer-events: none; }
 .corte-anim .mitad { position: absolute; margin: -53px 0 0 -37px; }
 .corte-anim .mitad:first-child { box-shadow: none; }
+.cartel {
+  left: 50%;
+  top: 34%;
+  translate: -50% -50%;
+  pointer-events: none;
+  font-family: var(--font-sign);
+  font-size: clamp(44px, 6vw, 76px);
+  color: var(--chalk);
+  background: var(--chalkboard);
+  border: 6px solid var(--chalkboard-edge);
+  border-radius: 8px;
+  padding: 4px 28px 8px;
+  white-space: nowrap;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
