@@ -8,4 +8,10 @@ var (
 	ErrPataJoker = errors.New("El joker no va en las patas.")
 	ErrPataRank  = errors.New("Las cartas de una pata tienen que ser del mismo número.")
 	ErrPataSuits = errors.New("Las cartas de una pata tienen que ser de distinto palo.")
+
+	ErrEscaleraShort = errors.New("Una escalera tiene al menos 3 cartas.")
+	ErrEscaleraSuit  = errors.New("La escalera tiene que ser toda del mismo palo.")
+	ErrEscaleraSeq   = errors.New("Las cartas de la escalera no van seguidas.")
+	ErrEscaleraRange = errors.New("La escalera va del As (1) al As (14), sin dar la vuelta.")
+	ErrAceMiddle     = errors.New("El As solo va en las puntas de la escalera.")
 )

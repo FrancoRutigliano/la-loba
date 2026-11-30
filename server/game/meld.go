@@ -4,14 +4,20 @@ package game
 type MeldKind string
 
 const (
-	Pata MeldKind = "pata"
+	Pata     MeldKind = "pata"
+	Escalera MeldKind = "escalera"
 )
 
 // Meld is a play lying on the table.
+//
+// For an escalera, Cards are in order and Start is the value of Cards[0]:
+// card i stands for Start+i, from 1 (As abajo) to 14 (As arriba). That is how
+// a joker knows which number it replaces.
 type Meld struct {
 	ID    int      `json:"id"`
 	Kind  MeldKind `json:"kind"`
 	Owner int      `json:"owner"`
+	Start int      `json:"start,omitempty"`
 	Cards []Card   `json:"cards"`
 }
 
@@ -34,4 +40,37 @@ func NewPata(cards []Card) (Meld, error) {
 		suits[c.Suit] = true
 	}
 	return Meld{Kind: Pata, Cards: cards}, nil
+}
+
+// NewEscalera validates a new escalera whose first card stands for start.
+func NewEscalera(start int, cards []Card) (Meld, error) {
+	if err := validateEscalera(start, cards); err != nil {
+		return Meld{}, err
+	}
+	return Meld{Kind: Escalera, Start: start, Cards: cards}, nil
+}
+
+func validateEscalera(start int, cards []Card) error {
+	if len(cards) < 3 {
+		return ErrEscaleraShort
+	}
+	if start < 1 || start+len(cards)-1 > 14 {
+		return ErrEscaleraRange
+	}
+	var suit Suit
+	for i, c := range cards {
+		v := start + i
+		if suit == Joker {
+			suit = c.Suit
+		} else if c.Suit != suit {
+			return ErrEscaleraSuit
+		}
+		switch {
+		case c.Rank == 1 && v != 1 && v != 14:
+			return ErrAceMiddle
+		case c.Rank != 1 && c.Rank != v:
+			return ErrEscaleraSeq
+		}
+	}
+	return nil
 }
