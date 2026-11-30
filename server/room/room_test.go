@@ -1,9 +1,15 @@
 package room
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"laloba/server/game"
 	"laloba/server/protocol"
@@ -193,5 +199,69 @@ func TestReacciones(t *testing.T) {
 	_ = json.Unmarshal(next(t, c[0], "reaccion"), &re)
 	if re.Asiento != 1 || re.Tipo != "mate" {
 		t.Fatalf("reacción %+v", re)
+	}
+}
+
+func TestWebSocket(t *testing.T) {
+	hub := NewHub(time.Hour, time.Hour)
+	srv := httptest.NewServer(http.HandlerFunc(hub.ServeWS))
+	defer srv.Close()
+	url := "ws" + strings.TrimPrefix(srv.URL, "http")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	dial := func() *websocket.Conn {
+		conn, _, err := websocket.Dial(ctx, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return conn
+	}
+	write := func(conn *websocket.Conn, typ string, v any) {
+		msg, _ := json.Marshal(protocol.Envelope{Type: typ, Data: raw(v)})
+		if err := conn.Write(ctx, websocket.MessageText, msg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(conn *websocket.Conn, typ string) json.RawMessage {
+		for {
+			_, msg, err := conn.Read(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var env protocol.Envelope
+			_ = json.Unmarshal(msg, &env)
+			if env.Type == typ {
+				return env.Data
+			}
+		}
+	}
+
+	ana := dial()
+	defer ana.CloseNow()
+	write(ana, "crear_mesa", protocol.CrearMesa{Nombre: "Ana"})
+	var b protocol.Bienvenida
+	_ = json.Unmarshal(read(ana, "bienvenida"), &b)
+	if b.Codigo == "" || hub.Get(strings.ToLower(b.Codigo)) == nil {
+		t.Fatalf("mesa %q", b.Codigo)
+	}
+
+	beto := dial()
+	defer beto.CloseNow()
+	write(beto, "unirse", protocol.Unirse{Codigo: b.Codigo, Nombre: "Beto"})
+	read(beto, "bienvenida")
+	for {
+		var e protocol.Estado
+		_ = json.Unmarshal(read(ana, "estado"), &e)
+		if len(e.Jugadores) == 2 {
+			break
+		}
+	}
+
+	write(beto, "unirse", protocol.Unirse{Codigo: "NADA-00", Nombre: "Beto"})
+	var em protocol.ErrorMsg
+	_ = json.Unmarshal(read(beto, "error"), &em)
+	if !strings.Contains(em.Message, "No existe") {
+		t.Fatalf("error = %q", em.Message)
 	}
 }

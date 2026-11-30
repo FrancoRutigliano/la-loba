@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"laloba/server/room"
 )
 
 func TestMux(t *testing.T) {
@@ -16,7 +19,7 @@ func TestMux(t *testing.T) {
 	must(t, os.MkdirAll(filepath.Join(dir, "assets"), 0o755))
 	must(t, os.WriteFile(filepath.Join(dir, "assets", "app.js"), []byte("console.log(1)"), 0o644))
 
-	srv := httptest.NewServer(newMux(dir))
+	srv := httptest.NewServer(newMux(dir, room.NewHub(time.Second, time.Second)))
 	defer srv.Close()
 
 	tests := []struct {
@@ -46,7 +49,7 @@ func TestMux(t *testing.T) {
 }
 
 func TestMissingBuild(t *testing.T) {
-	srv := httptest.NewServer(newMux(t.TempDir()))
+	srv := httptest.NewServer(newMux(t.TempDir(), room.NewHub(time.Second, time.Second)))
 	defer srv.Close()
 	res, err := http.Get(srv.URL + "/")
 	must(t, err)
