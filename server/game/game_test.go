@@ -184,3 +184,35 @@ func TestTaparYPuntaje(t *testing.T) {
 		}
 	}
 }
+
+func TestEliminacion(t *testing.T) {
+	g := table(t, "2♣", "9♦", "5♠", "A♥ K♠ JK1", "2♣ 3♣")
+	g.Players[1].Score = 60 // + 42 = 102: queda afuera
+	g.Phase = PhasePlay
+	g.Discard(0, c("5♠").ID)
+	if !g.Players[1].Out || g.Phase != PhaseRoundOver {
+		t.Fatalf("out %v fase %s", g.Players[1].Out, g.Phase)
+	}
+	old := g.Dealer // el 2
+	wantErr(t, g.NextRound(), nil)
+	if g.Dealer != 0 || g.Cutter() != 2 {
+		t.Fatalf("repartía %d, ahora reparte %d y corta %d", old, g.Dealer, g.Cutter())
+	}
+	if _, err := g.Cut(2, 0.5); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Players[1].Hand) != 0 || len(g.Players[0].Hand) != HandSize {
+		t.Fatal("el eliminado no recibe cartas")
+	}
+}
+
+func TestFinDePartida(t *testing.T) {
+	g := table(t, "2♣", "9♦", "5♠", "A♥ K♠ JK1")
+	g.Players[1].Score = 58 // 58 + 42 = 100: con 100 ya perdés
+	g.Phase = PhasePlay
+	g.Discard(0, c("5♠").ID)
+	if g.Phase != PhaseGameOver || g.Winner != 0 {
+		t.Fatalf("fase %s ganador %d", g.Phase, g.Winner)
+	}
+	wantErr(t, g.NextRound(), ErrWrongPhase)
+}

@@ -10,6 +10,7 @@ const (
 	MinPlayers = 2
 	MaxPlayers = 6
 	HandSize   = 9
+	MaxScore   = 100 // con 100 o más quedás afuera
 	CutBonus   = -30 // premio por el corte exacto
 	CutJitter  = 8   // margen al azar del corte online, en cartas
 )
@@ -18,10 +19,11 @@ const (
 type Phase string
 
 const (
-	PhaseCut       Phase = "corte"    // el que corta tiene que cortar
-	PhaseDraw      Phase = "robar"    // el del turno roba (o levanta del pozo)
-	PhasePlay      Phase = "jugar"    // baja, sopa y termina tirando
-	PhaseRoundOver Phase = "fin_mano" // alguien tapó: se ven los puntos
+	PhaseCut       Phase = "corte"       // el que corta tiene que cortar
+	PhaseDraw      Phase = "robar"       // el del turno roba (o levanta del pozo)
+	PhasePlay      Phase = "jugar"       // baja, sopa y termina tirando
+	PhaseRoundOver Phase = "fin_mano"    // alguien tapó: se ven los puntos
+	PhaseGameOver  Phase = "fin_partida" // queda un solo jugador
 )
 
 // Player is one seat at the table. Seats are in playing order, which goes
@@ -77,6 +79,7 @@ type Game struct {
 	Planilla    [][]int    `json:"planilla"`
 	LastCut     *CutResult `json:"lastCut,omitempty"`
 	RoundWinner int        `json:"roundWinner"` // -1 si nadie tapó
+	Winner      int        `json:"winner"`      // -1 hasta que termina
 
 	rng      *rand.Rand
 	nextMeld int
@@ -91,6 +94,7 @@ func New(names []string, seed uint64) (*Game, error) {
 	g := &Game{
 		rng:         rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15)),
 		RoundWinner: -1,
+		Winner:      -1,
 	}
 	for _, n := range names {
 		g.Players = append(g.Players, &Player{Name: n})
@@ -356,6 +360,16 @@ func (g *Game) endRound(winner int) {
 			p.Score += pts
 			row[i] += pts
 		}
+	}
+	for _, p := range g.Players {
+		if !p.Out && p.Score >= MaxScore {
+			p.Out = true
+		}
+	}
+	if g.ActivePlayers() <= 1 {
+		g.Phase = PhaseGameOver
+		g.Winner = slices.IndexFunc(g.Players, func(p *Player) bool { return !p.Out })
+		return
 	}
 	g.Phase = PhaseRoundOver
 }
