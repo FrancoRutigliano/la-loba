@@ -26,6 +26,7 @@ var (
 	errNoName     = errors.New("Poné tu nombre.")
 	errBadMsg     = errors.New("Mensaje mal armado.")
 	errUnknown    = errors.New("Acción desconocida.")
+	errBadToken   = errors.New("No encontramos tu lugar en esta mesa.")
 )
 
 type seat struct {
@@ -111,6 +112,23 @@ func (r *Room) join(a action) {
 	if err := json.Unmarshal(a.data, &d); err != nil {
 		sendError(a.conn, errBadMsg)
 		return
+	}
+	if d.Token != "" {
+		for i, s := range r.seats {
+			if s.token == d.Token {
+				if s.conn != nil && s.conn != a.conn {
+					sendError(s.conn, errors.New("Te conectaste desde otra pestaña."))
+				}
+				s.conn = a.conn
+				send(a.conn, "bienvenida", protocol.Bienvenida{Codigo: r.Code, Token: s.token, Asiento: i})
+				r.broadcast()
+				return
+			}
+		}
+		if r.game != nil {
+			sendError(a.conn, errBadToken)
+			return
+		}
 	}
 	if r.game != nil {
 		sendError(a.conn, errStarted)

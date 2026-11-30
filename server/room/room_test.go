@@ -140,3 +140,35 @@ func TestManosOcultasYTurno(t *testing.T) {
 		t.Fatalf("evento %+v pozo %+v", e.Evento, e.Pozo)
 	}
 }
+
+func TestReconexion(t *testing.T) {
+	r, c, b := sit(t, NewHub(time.Hour, time.Hour), "Ana", "Beto")
+	r.Post(c[0], "arrancar", nil)
+	e := until(t, c[1], func(e protocol.Estado) bool { return e.Fase == game.PhaseCut })
+	r.Post(c[e.Corta], "cortar", raw(protocol.Cortar{Pos: 0.3}))
+	antes := until(t, c[0], func(e protocol.Estado) bool { return len(e.TuMano) == 9 })
+
+	r.Post(c[0], "salir", nil)
+	until(t, c[1], func(e protocol.Estado) bool { return !e.Jugadores[0].Conectado })
+
+	vuelve := newFake()
+	r.Post(vuelve, "unirse", raw(protocol.Unirse{Codigo: r.Code, Token: b[0].Token}))
+	var bien protocol.Bienvenida
+	_ = json.Unmarshal(next(t, vuelve, "bienvenida"), &bien)
+	if bien.Asiento != 0 {
+		t.Fatalf("volvió al asiento %d", bien.Asiento)
+	}
+	despues := until(t, vuelve, func(e protocol.Estado) bool { return len(e.TuMano) == 9 })
+	for i := range antes.TuMano {
+		if antes.TuMano[i] != despues.TuMano[i] {
+			t.Fatal("al volver tiene otra mano")
+		}
+	}
+	until(t, c[1], func(e protocol.Estado) bool { return e.Jugadores[0].Conectado })
+
+	intruso := newFake()
+	r.Post(intruso, "unirse", raw(protocol.Unirse{Codigo: r.Code, Token: "inventado"}))
+	if msg := errorMsg(t, intruso); msg != errBadToken.Error() {
+		t.Fatalf("error = %q", msg)
+	}
+}
