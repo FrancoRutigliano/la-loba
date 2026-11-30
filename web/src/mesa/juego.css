@@ -1,0 +1,230 @@
+/* La mesa: noche de pueblo, tapete verde con borde de madera, cartas dibujadas a mano. */
+
+/* ---------- Cartas ---------- */
+.carta {
+  --w: 74px;
+  --h: 106px;
+  width: var(--w);
+  height: var(--h);
+  flex: none;
+  position: relative;
+  background: #fbf6ea;
+  border: 2px solid #2a1f2e;
+  border-radius: 9px 11px 10px 8px;
+  box-shadow: 2px 3px 0 rgba(10, 8, 20, 0.45);
+  font-family: var(--font-hand);
+  color: #2a1f2e;
+  transform: rotate(var(--tilt, 0deg));
+  user-select: none;
+}
+.carta.roja { color: #b5443a; }
+.carta .esquina { position: absolute; top: 4px; left: 6px; font-size: 19px; line-height: 0.95; text-align: center; }
+.carta .esquina.abajo { top: auto; left: auto; bottom: 4px; right: 6px; transform: rotate(180deg); }
+.carta .centro-palo { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; }
+.carta .loba { position: absolute; left: 14%; top: 22%; width: 72%; height: 64%; fill: #1b1424; }
+.carta .loba .luna { fill: #e9c85a; }
+.carta.mini { --w: 46px; --h: 66px; border-radius: 6px 7px 6px 5px; box-shadow: 1px 2px 0 rgba(10, 8, 20, 0.45); }
+.carta.mini .esquina { font-size: 14px; top: 2px; left: 4px; }
+.carta.mini .esquina.abajo { display: none; }
+.carta.mini .centro-palo { font-size: 22px; padding-top: 12px; }
+.carta.activa { cursor: pointer; }
+.carta.activa:hover { transform: translateY(-6px) rotate(var(--tilt, 0deg)); }
+.carta.sel { transform: translateY(-24px) rotate(var(--tilt, 0deg)); box-shadow: 0 0 0 3px var(--lamp), 2px 6px 0 rgba(10, 8, 20, 0.45); }
+.carta.sel:hover { transform: translateY(-28px) rotate(var(--tilt, 0deg)); }
+.carta.libre { box-shadow: 0 0 0 2px var(--lamp), 1px 2px 0 rgba(10, 8, 20, 0.45); cursor: grab; }
+.carta[draggable="true"] { cursor: grab; }
+.carta:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+.carta.dorso {
+  background:
+    radial-gradient(circle at 70% 26%, #f3e6b5 0 10%, transparent 11%),
+    radial-gradient(circle at 28% 62%, #f6efd8 0 2%, transparent 3%),
+    radial-gradient(circle at 56% 80%, #f6efd8 0 1.6%, transparent 2.4%),
+    radial-gradient(circle at 22% 24%, #f6efd8 0 1.4%, transparent 2.2%),
+    linear-gradient(160deg, #2a3766, #121a33);
+  border-color: #f1ead9;
+  box-shadow: inset 0 0 0 3px #121a33, 2px 3px 0 rgba(0, 0, 0, 0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .carta { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+}
+
+/* ---------- Pantalla de juego ---------- */
+.juego {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: radial-gradient(ellipse at 50% 40%, #1d2747, #0e1428 70%);
+  overflow: hidden;
+}
+.barra { display: flex; align-items: center; gap: 16px; padding: 10px 24px; font-size: 18px; }
+.barra button { font-size: 17px; padding: 5px 14px; }
+.indicacion { flex: 1; text-align: center; color: var(--lamp); }
+.alerta { color: #ff9a8b; }
+
+.tapete-zona { position: relative; min-height: 0; }
+.tapete {
+  position: absolute;
+  inset: 8% 8% 1%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 45%, #2f6a50, #1c4334 75%);
+  border: 14px solid #6b4a2e;
+  box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.55), 0 20px 40px rgba(0, 0, 0, 0.5);
+}
+
+.asiento {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  background: var(--chalkboard);
+  border: 3px solid var(--chalkboard-edge);
+  border-radius: 6px;
+  padding: 6px 14px 8px;
+  min-width: 150px;
+  text-align: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+.asiento.turno { border-color: var(--lamp); box-shadow: 0 0 0 2px var(--lamp), 0 0 26px rgba(255, 207, 107, 0.45); }
+.asiento.afuera { opacity: 0.5; }
+.asiento.afuera .asiento-nombre { text-decoration: line-through; }
+.asiento-nombre { font-family: var(--font-sign); font-size: 30px; line-height: 1; }
+.asiento-datos { font-size: 15px; color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+.abanico { display: flex; justify-content: center; margin-top: 4px; }
+.abanico .carta { --w: 24px; --h: 36px; margin-left: -14px; border-width: 1.5px; box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.4), inset 0 0 0 2px #121a33; }
+.abanico .carta:first-child { margin-left: 0; }
+.insignias { display: flex; gap: 6px; justify-content: center; font-size: 13px; margin-top: 4px; }
+.insignias span { background: rgba(0, 0, 0, 0.3); border-radius: 10px; padding: 0 8px; }
+.insignias .gris { color: #ff9a8b; }
+.reloj {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--lamp);
+  color: #2a1f14;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.burbuja {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--chalk);
+  color: #2a1f14;
+  padding: 4px 12px;
+  border-radius: 14px;
+  white-space: nowrap;
+  font-size: 18px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  z-index: 5;
+}
+
+.jugadas-de {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  max-width: 40%;
+  z-index: 2;
+}
+.jugada { display: flex; padding: 6px 8px; border-radius: 10px; border: 2px dashed transparent; }
+.jugada .carta { margin-left: -22px; }
+.jugada .carta:first-child { margin-left: 0; }
+.jugada.destino { border-color: var(--lamp); background: rgba(255, 207, 107, 0.1); }
+
+.centro { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; gap: 40px; align-items: flex-end; z-index: 2; }
+.pila { display: grid; justify-items: center; gap: 6px; }
+.pila .etiqueta { font-size: 15px; color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+.mazo { position: relative; width: 74px; height: 106px; }
+.mazo .carta { position: absolute; inset: 0; }
+.mazo .carta:nth-child(2) { transform: translate(3px, -3px); }
+.mazo .carta:nth-child(3) { transform: translate(6px, -6px); }
+.mazo.listo { cursor: pointer; }
+.mazo.listo .carta:last-child { box-shadow: 0 0 0 3px var(--lamp), 2px 3px 0 rgba(0, 0, 0, 0.45); }
+.mazo-corte { display: flex; cursor: crosshair; padding: 10px 14px; border-radius: 10px; box-shadow: 0 0 0 2px var(--lamp); }
+.mazo-corte .carta { margin-left: -50px; }
+.mazo-corte .carta:first-child { margin-left: 0; }
+.mazo-corte:hover { background: rgba(255, 207, 107, 0.1); }
+.pozo { min-width: 82px; min-height: 114px; border-radius: 10px; border: 2px dashed transparent; padding: 4px; }
+.pozo.destino { border-color: var(--lamp); background: rgba(255, 207, 107, 0.1); }
+.hueco { width: 74px; height: 106px; border: 2px dashed var(--chalk-soft); border-radius: 9px; display: grid; place-items: center; color: var(--chalk-soft); }
+
+/* ---------- Tu lugar ---------- */
+.mano-zona {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  gap: 16px;
+  align-items: end;
+  padding: 0 24px 16px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.3));
+}
+.yo { display: grid; gap: 8px; justify-items: start; }
+.asiento.yo-placa { position: relative; transform: none; }
+.ordenar { display: flex; gap: 6px; }
+.ordenar button, .acciones button { font-size: 16px; padding: 5px 12px; }
+.mano { display: flex; justify-content: center; align-items: flex-end; padding: 32px 30px 6px; min-height: 150px; }
+.mano .carta { margin-left: -14px; }
+.mano .carta:first-child { margin-left: 0; }
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-content: flex-end; }
+.reacciones { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-top: 6px; }
+.reacciones button { font-size: 14px; padding: 3px 8px; border-width: 1px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:disabled:hover { transform: none; }
+
+/* ---------- Planilla ---------- */
+.planilla {
+  position: fixed;
+  top: 60px;
+  right: 20px;
+  z-index: 20;
+  width: min(440px, 90vw);
+  max-height: calc(100vh - 100px);
+  overflow: auto;
+  background: #f7f3e6 repeating-linear-gradient(#f7f3e6 0 27px, #b9c9e6 27px 28px);
+  color: #1c2747;
+  border-left: 3px solid #d14b5c;
+  padding: 14px 18px 18px 26px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  transform: rotate(0.5deg);
+  font-family: var(--font-hand);
+}
+.planilla h2 { font-family: var(--font-sign); font-size: 38px; margin: 0; }
+.planilla table { width: 100%; border-collapse: collapse; font-size: 20px; font-variant-numeric: tabular-nums; }
+.planilla th, .planilla td { padding: 0 6px; text-align: right; line-height: 28px; }
+.planilla th:first-child, .planilla td:first-child { text-align: left; }
+.planilla .total td { border-top: 2px solid #1c2747; font-weight: 700; }
+.planilla .afuera { text-decoration: line-through; color: #d14b5c; }
+.planilla .cerrar { float: right; color: #1c2747; border-color: #1c2747; font-size: 16px; padding: 3px 10px; }
+.planilla .nota { margin: 8px 0 0; font-size: 16px; color: #55607f; }
+
+/* ---------- Fin de mano / partida ---------- */
+.fin { position: fixed; inset: 0; z-index: 30; background: rgba(8, 10, 22, 0.72); display: grid; place-items: center; padding: 24px; }
+.fin .board { width: min(760px, 100%); margin: 0; transform: none; }
+.fin-fila { display: grid; grid-template-columns: 140px minmax(0, 1fr) 110px; gap: 12px; align-items: center; min-height: 72px; }
+.fin-fila .nombre { font-size: 24px; }
+.fin-fila.gano .nombre { color: var(--lamp); }
+.fin-fila .cartas { display: flex; flex-wrap: wrap; }
+.fin-fila .cartas .carta { margin-left: -18px; }
+.fin-fila .cartas .carta:first-child { margin-left: 0; }
+.fin-fila .pts { text-align: right; font-size: 24px; font-variant-numeric: tabular-nums; }
+.fin-fila .pts small { font-size: 16px; color: var(--chalk-soft); }
+
+/* ---------- Lobby ---------- */
+.lobby { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 30%, #1d2747, #0e1428 70%); }
+.lobby .board { margin: 0; width: min(620px, 100%); }
+.lobby ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 26px; }
+.lobby ul small { font-size: 16px; color: var(--chalk-soft); }
+.lobby .link-mesa { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lobby code { background: rgba(0, 0, 0, 0.25); padding: 4px 8px; border-radius: 4px; font-size: 16px; word-break: break-all; }
+.lobby .cargando { font-size: 24px; color: var(--chalk-soft); }
+
+/* En la mesa los avisos van arriba para no tapar la mano. */
+.juego ~ .toast { bottom: auto; top: 58px; }

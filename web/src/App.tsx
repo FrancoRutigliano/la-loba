@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Portada from "./Portada";
+import Mesa from "./mesa/Mesa";
 import MesaPrueba from "./mesa/MesaPrueba";
 import { guardar, leer, NAME_KEY } from "./mesa/useMesa";
 
@@ -38,5 +39,7 @@ export default function App() {
   if (!codigo) return <Portada />;
   const nombre = leer(NAME_KEY);
   if (!nombre && !leer(`loba:token:${codigo}`)) return <PedirNombre onListo={() => setNombreListo((n) => n + 1)} />;
-  return <MesaPrueba key={codigo === "nueva" ? "nueva" : codigo} codigo={codigo} nombre={nombre} />;
+  // ?prueba abre la mesa de depuración del Hito 2.
+  const Vista = location.search.includes("prueba") ? MesaPrueba : Mesa;
+  return <Vista key={codigo === "nueva" ? "nueva" : codigo} codigo={codigo} nombre={nombre} />;
 }

@@ -1,0 +1,365 @@
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import type { Card, Meld, Play } from "../protocol/game";
+import type { Estado, ReaccionEnviada } from "../protocol/types";
+import { Carta, Dorso } from "./Carta";
+import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
+import FinMano from "./FinMano";
+import Planilla from "./Planilla";
+
+type Send = (type: string, data?: unknown) => void;
+type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" } | { de: "joker"; meld: number; id: number };
+
+export const REACCIONES: Record<string, string> = {
+  uh: "¡Uh!",
+  suerte: "¡Qué suerte!",
+  dale: "¡Dale que va!",
+  cerre: "¡Te cerré!",
+  mate: "Un mate",
+  aullido: "¡Auuu!",
+};
+
+// Asientos en óvalo: vos abajo y el resto en el orden en que se juega
+// (en contra de las agujas del reloj: el que sigue queda a tu derecha).
+const angulo = (k: number, n: number) => ((90 - (k * 360) / n) * Math.PI) / 180;
+const punto = (ang: number, rx: number, ry: number) => ({ left: `${50 + rx * Math.cos(ang)}%`, top: `${47 + ry * Math.sin(ang)}%` });
+
+interface Props {
+  e: Estado;
+  send: Send;
+  reaccion: ReaccionEnviada | null;
+  avisar: (m: string) => void;
+  conectado: boolean;
+}
+
+export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
+  const yo = e.asiento;
+  const n = e.jugadores.length;
+  const miTurno = e.turno === yo;
+  const puedoRobar = miTurno && e.fase === "robar";
+  const puedoJugar = miTurno && e.fase === "jugar";
+  const meTocaCortar = e.fase === "corte" && e.corta === yo;
+
+  const [sel, setSel] = useState<number[]>([]);
+  const [pozoSel, setPozoSel] = useState(false);
+  const [orden, setOrden] = useState<number[]>([]);
+  const [verPlanilla, setVerPlanilla] = useState(false);
+  const [ahora, setAhora] = useState(() => Date.now());
+  const [burbujas, setBurbujas] = useState<Record<number, string>>({});
+  const [sobre, setSobre] = useState<string | null>(null);
+  const arrastre = useRef<Arrastre | null>(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setAhora(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+
+  // Tu orden de la mano se respeta; las cartas nuevas van al final.
+  useEffect(() => {
+    const ids = e.tuMano.map((c) => c.id);
+    setOrden((prev) => [...prev.filter((id) => ids.includes(id)), ...ids.filter((id) => !prev.includes(id))]);
+    setSel((s) => s.filter((id) => ids.includes(id)));
+  }, [e.tuMano]);
+  useEffect(() => {
+    if (!puedoRobar) setPozoSel(false);
+  }, [puedoRobar]);
+
+  useEffect(() => {
+    if (!reaccion) return;
+    const { asiento, tipo } = reaccion;
+    setBurbujas((b) => ({ ...b, [asiento]: REACCIONES[tipo] ?? tipo }));
+    setTimeout(() => setBurbujas((b) => {
+      const c = { ...b };
+      delete c[asiento];
+      return c;
+    }), 2600);
+  }, [reaccion]);
+
+  const porId = new Map(e.tuMano.map((c) => [c.id, c]));
+  const mano = orden.map((id) => porId.get(id)).filter((c): c is Card => !!c);
+  const elegidas = sel.map((id) => porId.get(id)).filter((c): c is Card => !!c);
+  const nombre = (i: number) => e.jugadores[i]?.nombre ?? "?";
+  const segs = e.vence ? Math.max(0, Math.ceil((e.vence - ahora) / 1000)) : null;
+  const actua = e.fase === "corte" ? e.corta : e.turno;
+  const pasar = puedoJugar ? detectarJugada(mano) : null;
+
+  const limpiar = () => {
+    setSel([]);
+    setPozoSel(false);
+  };
+  const enviar = (jugada: Play, conPozo: boolean) => {
+    send(conPozo ? "levantar_pozo" : "jugar", { jugada });
+    limpiar();
+  };
+  const sumarPozo = (cs: Card[], usar: boolean) => (usar && e.pozo ? [...cs, e.pozo] : cs);
+  const toggle = (id: number) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+
+  const bajar = () => {
+    const j = detectarJugada(sumarPozo(elegidas, pozoSel));
+    if (!j) return avisar("Con esas cartas no se arma una pata ni una escalera.");
+    enviar(j, pozoSel);
+  };
+  const tirar = (id: number) => {
+    send("descartar", { carta: id });
+    limpiar();
+  };
+  const sopar = (m: Meld, cartas: Card[], usarPozo: boolean, lado: "izq" | "der") => {
+    const todas = sumarPozo(cartas, usarPozo);
+    if (todas.length === 0) return;
+    if (m.kind === "pata") {
+      if (todas.length !== 1) return avisar("En una pata se sopa de a una carta.");
+      return enviar({ kind: "sope_pata", meld: m.id, cards: [todas[0].id] }, usarPozo);
+    }
+    const a = soparEscalera(m, todas, lado);
+    if (!a) return avisar(`Esas cartas no van ${lado === "izq" ? "al principio" : "al final"} de esa escalera.`);
+    enviar({ kind: "sope_escalera", meld: m.id, start: a.start, cards: a.cards.map((c) => c.id) }, usarPozo);
+  };
+
+  const clickMazo = (ev: MouseEvent) => {
+    if (meTocaCortar) {
+      const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+      send("cortar", { pos: (ev.clientX - r.left) / r.width });
+    } else if (puedoRobar) {
+      send("robar_mazo");
+      limpiar();
+    }
+  };
+
+  // Arrastrar: de la mano (para ordenar, sopar o tirar), del pozo, o un joker libre.
+  const terminar = () => {
+    arrastre.current = null;
+    setSobre(null);
+  };
+  const empezarMano = (ev: DragEvent, id: number) => {
+    const ids = sel.includes(id) ? sel : [id];
+    arrastre.current = { de: "mano", ids, pozo: sel.includes(id) && pozoSel };
+    ev.dataTransfer.setData("text/plain", "carta");
+    ev.dataTransfer.effectAllowed = "move";
+  };
+  const permitir = (clave: string) => (ev: DragEvent) => {
+    if (!arrastre.current) return;
+    ev.preventDefault();
+    if (sobre !== clave) setSobre(clave);
+  };
+  const soltarEnJugada = (m: Meld) => (ev: DragEvent) => {
+    ev.preventDefault();
+    const a = arrastre.current;
+    terminar();
+    if (!a) return;
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const lado = ev.clientX < r.left + r.width / 2 ? "izq" : "der";
+    if (a.de === "joker") {
+      if (a.meld !== m.id) return;
+      if (!puedoJugar) return avisar("El joker se mueve en tu turno, después de robar.");
+      const nuevo = moverJoker(m, a.id);
+      if (!nuevo) return avisar("Ese joker está encerrado y no se mueve más.");
+      return enviar({ kind: "sope_escalera", meld: m.id, start: nuevo.start, cards: nuevo.cards.map((c) => c.id) }, false);
+    }
+    if (a.de === "pozo") return puedoRobar ? sopar(m, [], true, lado) : undefined;
+    const cartas = a.ids.map((id) => porId.get(id)).filter((c): c is Card => !!c);
+    if (puedoJugar) return sopar(m, cartas, false, lado);
+    if (puedoRobar && a.pozo) return sopar(m, cartas, true, lado);
+    avisar(miTurno ? "Primero robá del mazo, o tocá la carta del pozo para usarla." : "Esperá tu turno.");
+  };
+  const soltarEnPozo = (ev: DragEvent) => {
+    ev.preventDefault();
+    const a = arrastre.current;
+    terminar();
+    if (!a || a.de !== "mano") return;
+    if (!puedoJugar) return avisar(miTurno ? "Primero robá." : "Esperá tu turno.");
+    if (a.ids.length !== 1 || a.pozo) return avisar("Al pozo se tira una sola carta.");
+    tirar(a.ids[0]);
+  };
+  const sobreMano = (ev: DragEvent) => {
+    if (arrastre.current?.de === "mano") ev.preventDefault();
+  };
+  const soltarEnMano = (destino: number | null) => (ev: DragEvent) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const a = arrastre.current;
+    terminar();
+    if (!a || a.de !== "mano") return;
+    setOrden((prev) => {
+      const mov = a.ids.filter((id) => prev.includes(id));
+      const resto = prev.filter((id) => !mov.includes(id));
+      const i = destino === null ? resto.length : resto.indexOf(destino);
+      resto.splice(i < 0 ? resto.length : i, 0, ...mov);
+      return resto;
+    });
+  };
+
+  let indicacion = "";
+  if (e.fase === "corte") indicacion = meTocaCortar ? "Te toca cortar: hacé clic en el mazo, donde quieras." : `Corta ${nombre(e.corta)}…`;
+  else if (e.fase === "robar") indicacion = miTurno ? "Robá del mazo, o tocá la carta del pozo si la vas a usar en una jugada." : `Juega ${nombre(e.turno)}.`;
+  else if (e.fase === "jugar") indicacion = miTurno ? "Bajá, arrastrá cartas a una jugada para sopar, y terminá tirando una al pozo." : `Juega ${nombre(e.turno)}.`;
+
+  const jugada = (m: Meld) => (
+    <div
+      key={m.id}
+      className={`jugada ${m.kind}${sobre === `m${m.id}` ? " destino" : ""}`}
+      onDragOver={permitir(`m${m.id}`)}
+      onDragLeave={() => setSobre(null)}
+      onDrop={soltarEnJugada(m)}
+      title={m.kind === "pata" ? "Pata" : "Escalera: soltá a la izquierda o a la derecha según la punta"}
+    >
+      {m.cards.map((c, idx) => {
+        const libre = jokerLibre(m, idx) && puedoJugar;
+        return (
+          <Carta
+            key={c.id}
+            c={c}
+            mini
+            libre={libre}
+            arrastrable={libre}
+            onDragStart={libre ? (ev) => {
+              arrastre.current = { de: "joker", meld: m.id, id: c.id };
+              ev.dataTransfer.setData("text/plain", "joker");
+            } : undefined}
+            onDragEnd={terminar}
+            titulo={libre ? "Joker libre: arrastralo a la otra punta" : undefined}
+          />
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="juego">
+      <header className="barra">
+        <div>
+          <b>Mesa {e.codigo}</b> · Mano {e.mano}
+          {!conectado && <span className="alerta"> · reconectando…</span>}
+        </div>
+        <div className="indicacion" aria-live="polite">
+          {e.ultimoCorte?.exact && e.fase !== "corte" && e.planilla.length === e.mano && <b>¡{nombre(e.ultimoCorte.player)} cortó justo! −30 · </b>}
+          {indicacion}
+        </div>
+        <button type="button" onClick={() => setVerPlanilla((v) => !v)}>Planilla</button>
+      </header>
+
+      <div className="tapete-zona">
+        <div className="tapete" />
+
+        {e.jugadores.map((j, i) => {
+          if (i === yo) return null;
+          const ang = angulo((i - yo + n) % n, n);
+          return (
+            <div key={i} className={`asiento${actua === i ? " turno" : ""}${j.afuera ? " afuera" : ""}`} style={punto(ang, 42, 36)}>
+              {burbujas[i] && <div className="burbuja">{burbujas[i]}</div>}
+              <div className="asiento-nombre">{j.nombre}</div>
+              <div className="asiento-datos">{j.puntos} pts · {j.cartas} cartas</div>
+              <div className="abanico" aria-hidden="true">
+                {Array.from({ length: Math.min(j.cartas, 10) }, (_, x) => <Dorso key={x} />)}
+              </div>
+              <div className="insignias">
+                {e.reparte === i && <span>reparte</span>}
+                {e.fase === "corte" && e.corta === i && <span>corta</span>}
+                {!j.conectado && <span className="gris">desconectado</span>}
+                {j.afuera && <span>afuera</span>}
+              </div>
+              {actua === i && segs !== null && <div className="reloj">{segs}</div>}
+            </div>
+          );
+        })}
+
+        {e.jugadores.map((_, i) => {
+          const suyas = e.jugadas.filter((m) => m.owner === i);
+          if (suyas.length === 0) return null;
+          const ang = angulo((i - yo + n) % n, n);
+          return (
+            <div key={`j${i}`} className="jugadas-de" style={i === yo ? punto(ang, 0, 27) : punto(ang, 25, 21)}>
+              {suyas.map(jugada)}
+            </div>
+          );
+        })}
+
+        <div className="centro">
+          <div className="pila">
+            {meTocaCortar ? (
+              <div className="mazo-corte" onClick={clickMazo} title="Hacé clic donde quieras cortar">
+                {Array.from({ length: 16 }, (_, x) => <Dorso key={x} />)}
+              </div>
+            ) : (
+              <div className={`mazo${puedoRobar ? " listo" : ""}`} onClick={puedoRobar ? clickMazo : undefined} title={puedoRobar ? "Robar del mazo" : undefined}>
+                {e.mazoCartas > 0 && <><Dorso /><Dorso /><Dorso /></>}
+              </div>
+            )}
+            <span className="etiqueta">Mazo · {e.mazoCartas}</span>
+          </div>
+          <div className="pila">
+            <div className={`pozo${sobre === "pozo" ? " destino" : ""}`} onDragOver={permitir("pozo")} onDragLeave={() => setSobre(null)} onDrop={soltarEnPozo}>
+              {e.pozo ? (
+                <Carta
+                  c={e.pozo}
+                  sel={pozoSel}
+                  onClick={puedoRobar ? () => setPozoSel((v) => !v) : undefined}
+                  arrastrable={puedoRobar}
+                  onDragStart={(ev) => {
+                    arrastre.current = { de: "pozo" };
+                    ev.dataTransfer.setData("text/plain", "pozo");
+                  }}
+                  onDragEnd={terminar}
+                  titulo={puedoRobar ? "Usar esta carta en una jugada" : undefined}
+                />
+              ) : (
+                <div className="hueco">Pozo</div>
+              )}
+            </div>
+            <span className="etiqueta">Pozo · {e.pozoCartas}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mano-zona">
+        <div className="yo">
+          <div className={`asiento yo-placa${actua === yo ? " turno" : ""}`}>
+            {burbujas[yo] && <div className="burbuja">{burbujas[yo]}</div>}
+            <div className="asiento-nombre">{nombre(yo)}</div>
+            <div className="asiento-datos">{e.jugadores[yo]?.puntos ?? 0} pts{e.reparte === yo ? " · reparte" : ""}</div>
+            {actua === yo && segs !== null && <div className="reloj">{segs}</div>}
+          </div>
+          <div className="ordenar">
+            <button type="button" onClick={() => setOrden(ordenarPorPalo(mano).map((c) => c.id))}>Por palo</button>
+            <button type="button" onClick={() => setOrden(ordenarPorNumero(mano).map((c) => c.id))}>Por número</button>
+          </div>
+        </div>
+
+        <div className="mano" onDragOver={sobreMano} onDrop={soltarEnMano(null)}>
+          {mano.map((c) => (
+            <Carta
+              key={c.id}
+              c={c}
+              sel={sel.includes(c.id)}
+              onClick={() => toggle(c.id)}
+              arrastrable
+              onDragStart={(ev) => empezarMano(ev, c.id)}
+              onDragEnd={terminar}
+              onDragOver={sobreMano}
+              onDrop={soltarEnMano(c.id)}
+            />
+          ))}
+        </div>
+
+        <div className="acciones">
+          {(puedoJugar || (puedoRobar && pozoSel)) && (
+            <button type="button" className="main" disabled={elegidas.length === 0} onClick={bajar}>
+              {pozoSel ? "Bajar con la del pozo" : "Bajar"}
+            </button>
+          )}
+          {puedoJugar && (
+            <button type="button" disabled={elegidas.length !== 1} onClick={() => tirar(elegidas[0].id)}>Tirar al pozo</button>
+          )}
+          {pasar && <button type="button" onClick={() => send("pasar_sin_tirar", { jugadas: [pasar] })}>Pasar sin tirar</button>}
+          {(sel.length > 0 || pozoSel) && <button type="button" className="link" onClick={limpiar}>Soltar</button>}
+          <div className="reacciones">
+            {Object.entries(REACCIONES).map(([k, v]) => (
+              <button type="button" key={k} onClick={() => send("reaccion", { tipo: k })}>{v}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {verPlanilla && <Planilla e={e} cerrar={() => setVerPlanilla(false)} />}
+      {(e.fase === "fin_mano" || e.fase === "fin_partida") && <FinMano e={e} send={send} />}
+    </div>
+  );
+}
