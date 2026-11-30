@@ -110,3 +110,33 @@ func TestLobbyYArranque(t *testing.T) {
 		t.Fatalf("error = %q", msg)
 	}
 }
+
+func TestManosOcultasYTurno(t *testing.T) {
+	r, c, _ := sit(t, NewHub(time.Hour, time.Hour), "Ana", "Beto")
+	r.Post(c[0], "arrancar", nil)
+	e := until(t, c[0], func(e protocol.Estado) bool { return e.Fase == game.PhaseCut })
+
+	cutter := e.Corta
+	r.Post(c[cutter], "cortar", raw(protocol.Cortar{Pos: 0.5}))
+	for i := range c {
+		e = until(t, c[i], func(e protocol.Estado) bool { return e.Fase == game.PhaseDraw })
+		if len(e.TuMano) != game.HandSize || e.Jugadores[0].Cartas != 9 || e.Jugadores[1].Cartas != 9 {
+			t.Fatalf("asiento %d: mano %d, cartas %+v", i, len(e.TuMano), e.Jugadores)
+		}
+		if e.Turno != cutter || e.Pozo == nil {
+			t.Fatalf("turno %d pozo %v", e.Turno, e.Pozo)
+		}
+	}
+	other := 1 - cutter
+	r.Post(c[other], "robar_mazo", nil)
+	if msg := errorMsg(t, c[other]); msg != game.ErrNotYourTurn.Error() {
+		t.Fatalf("error = %q", msg)
+	}
+	r.Post(c[cutter], "robar_mazo", nil)
+	e = until(t, c[cutter], func(e protocol.Estado) bool { return len(e.TuMano) == 10 })
+	r.Post(c[cutter], "descartar", raw(protocol.Descartar{Carta: e.TuMano[0].ID}))
+	e = until(t, c[other], func(e protocol.Estado) bool { return e.Turno == other })
+	if e.Evento == nil || e.Evento.Tipo != "descarto" || e.Pozo.ID != e.Evento.Carta.ID {
+		t.Fatalf("evento %+v pozo %+v", e.Evento, e.Pozo)
+	}
+}

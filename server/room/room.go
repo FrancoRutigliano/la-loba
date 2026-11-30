@@ -22,6 +22,7 @@ var (
 	errFewPlayers = errors.New("Hacen falta al menos 2 jugadores.")
 	errFull       = errors.New("La mesa está llena: son 6 como máximo.")
 	errStarted    = errors.New("La partida ya empezó.")
+	errNotStarted = errors.New("La partida todavía no empezó.")
 	errNoName     = errors.New("Poné tu nombre.")
 	errBadMsg     = errors.New("Mensaje mal armado.")
 	errUnknown    = errors.New("Acción desconocida.")
@@ -144,8 +145,86 @@ func (r *Room) act(i int, typ string, data json.RawMessage) error {
 			return errStarted
 		}
 		return r.newGame(i)
+	case "revancha":
+		if r.game == nil || r.game.Phase != game.PhaseGameOver {
+			return game.ErrWrongPhase
+		}
+		return r.newGame(i)
 	}
-	return errUnknown
+
+	g := r.game
+	if g == nil {
+		return errNotStarted
+	}
+	switch typ {
+	case "cortar":
+		var d protocol.Cortar
+		if json.Unmarshal(data, &d) != nil {
+			return errBadMsg
+		}
+		res, err := g.Cut(i, d.Pos)
+		if err != nil {
+			return err
+		}
+		r.event = &protocol.Evento{Tipo: "corte", Asiento: i, Exacto: res.Exact}
+	case "robar_mazo":
+		if err := g.DrawDeck(i); err != nil {
+			return err
+		}
+		r.event = &protocol.Evento{Tipo: "robo", Asiento: i}
+	case "levantar_pozo", "jugar":
+		var d protocol.Jugar
+		if json.Unmarshal(data, &d) != nil {
+			return errBadMsg
+		}
+		top, _ := g.PozoTop()
+		var err error
+		if typ == "jugar" {
+			err = g.Play(i, d.Jugada)
+		} else {
+			err = g.TakePozo(i, d.Jugada)
+		}
+		if err != nil {
+			return err
+		}
+		r.event = &protocol.Evento{Tipo: "jugo", Asiento: i, Jugada: &d.Jugada}
+		if typ == "levantar_pozo" {
+			r.event.Tipo, r.event.Carta = "levanto_pozo", &top
+		}
+	case "descartar":
+		var d protocol.Descartar
+		if json.Unmarshal(data, &d) != nil {
+			return errBadMsg
+		}
+		card, found := findCard(g.Players[i].Hand, d.Carta)
+		if err := g.Discard(i, d.Carta); err != nil {
+			return err
+		}
+		r.event = &protocol.Evento{Tipo: "descarto", Asiento: i}
+		if found {
+			r.event.Carta = &card
+		}
+		if g.RoundWinner == i {
+			r.event.Tipo = "tapo"
+		}
+	case "pasar_sin_tirar":
+		var d protocol.PasarSinTirar
+		if json.Unmarshal(data, &d) != nil {
+			return errBadMsg
+		}
+		if err := g.PassWithoutDiscard(i, d.Jugadas); err != nil {
+			return err
+		}
+		r.event = &protocol.Evento{Tipo: "paso", Asiento: i}
+	case "siguiente_mano":
+		if err := g.NextRound(); err != nil {
+			return err
+		}
+		r.event = &protocol.Evento{Tipo: "nueva_mano", Asiento: i}
+	default:
+		return errUnknown
+	}
+	return nil
 }
 
 func (r *Room) newGame(by int) error {
@@ -228,6 +307,15 @@ func (r *Room) seatOf(c Conn) int {
 		}
 	}
 	return -1
+}
+
+func findCard(hand []game.Card, id int) (game.Card, bool) {
+	for _, c := range hand {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return game.Card{}, false
 }
 
 func send(c Conn, typ string, v any) {
