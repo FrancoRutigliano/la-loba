@@ -61,6 +61,12 @@ func (h *Hub) Get(code string) *Room {
 	return h.rooms[strings.ToUpper(strings.TrimSpace(code))]
 }
 
+func (h *Hub) remove(code string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.rooms, code)
+}
+
 func newToken() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)

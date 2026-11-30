@@ -82,6 +82,8 @@ func (r *Room) Post(c Conn, typ string, data json.RawMessage) bool {
 }
 
 func (r *Room) run() {
+	idle := time.NewTimer(r.hub.idleTimeout)
+	defer idle.Stop()
 	for {
 		var timeout <-chan time.Time
 		if r.timer != nil {
@@ -90,9 +92,21 @@ func (r *Room) run() {
 		select {
 		case a := <-r.actions:
 			r.handle(a)
+			if r.connected() == 0 {
+				idle.Reset(r.hub.idleTimeout)
+			} else {
+				idle.Stop()
+			}
 		case <-timeout:
 			r.timer = nil
 			r.autoplay()
+		case <-idle.C:
+			r.hub.remove(r.Code)
+			if r.timer != nil {
+				r.timer.Stop()
+			}
+			close(r.done)
+			return
 		}
 	}
 }
@@ -404,6 +418,16 @@ func (r *Room) seatOf(c Conn) int {
 		}
 	}
 	return -1
+}
+
+func (r *Room) connected() int {
+	n := 0
+	for _, s := range r.seats {
+		if s.conn != nil {
+			n++
+		}
+	}
+	return n
 }
 
 func findCard(hand []game.Card, id int) (game.Card, bool) {
