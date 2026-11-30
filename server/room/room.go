@@ -1,0 +1,247 @@
+package room
+
+import (
+	"encoding/json"
+	"errors"
+	mrand "math/rand/v2"
+	"strings"
+	"unicode/utf8"
+
+	"laloba/server/game"
+	"laloba/server/protocol"
+)
+
+// Conn is a browser connection. Send must not block.
+type Conn interface {
+	Send(msg []byte)
+}
+
+var (
+	errNotSeated  = errors.New("Primero sentate en la mesa.")
+	errNotHost    = errors.New("Solo arranca el que creó la mesa.")
+	errFewPlayers = errors.New("Hacen falta al menos 2 jugadores.")
+	errFull       = errors.New("La mesa está llena: son 6 como máximo.")
+	errStarted    = errors.New("La partida ya empezó.")
+	errNoName     = errors.New("Poné tu nombre.")
+	errBadMsg     = errors.New("Mensaje mal armado.")
+	errUnknown    = errors.New("Acción desconocida.")
+)
+
+type seat struct {
+	name  string
+	token string
+	conn  Conn
+}
+
+type action struct {
+	conn Conn
+	typ  string
+	data json.RawMessage
+}
+
+// Room is one table: the lobby, then the game, round after round.
+type Room struct {
+	Code    string
+	hub     *Hub
+	actions chan action
+	done    chan struct{}
+
+	seats []*seat
+	host  int
+	game  *game.Game
+	event *protocol.Evento
+	rng   *mrand.Rand
+}
+
+func newRoom(code string, hub *Hub) *Room {
+	return &Room{
+		Code:    code,
+		hub:     hub,
+		actions: make(chan action, 64),
+		done:    make(chan struct{}),
+		rng:     mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64())),
+	}
+}
+
+// Post hands an action to the table. It returns false if the table closed.
+func (r *Room) Post(c Conn, typ string, data json.RawMessage) bool {
+	select {
+	case r.actions <- action{conn: c, typ: typ, data: data}:
+		return true
+	case <-r.done:
+		return false
+	}
+}
+
+func (r *Room) run() {
+	for {
+		select {
+		case a := <-r.actions:
+			r.handle(a)
+		}
+	}
+}
+
+func (r *Room) handle(a action) {
+	switch a.typ {
+	case "unirse":
+		r.join(a)
+	case "salir":
+		if i := r.seatOf(a.conn); i >= 0 {
+			r.seats[i].conn = nil
+			r.broadcast()
+		}
+	default:
+		i := r.seatOf(a.conn)
+		if i < 0 {
+			sendError(a.conn, errNotSeated)
+			return
+		}
+		if err := r.act(i, a.typ, a.data); err != nil {
+			sendError(a.conn, err)
+			return
+		}
+		r.broadcast()
+	}
+}
+
+func (r *Room) join(a action) {
+	var d protocol.Unirse
+	if err := json.Unmarshal(a.data, &d); err != nil {
+		sendError(a.conn, errBadMsg)
+		return
+	}
+	if r.game != nil {
+		sendError(a.conn, errStarted)
+		return
+	}
+	name := strings.TrimSpace(d.Nombre)
+	if name == "" {
+		sendError(a.conn, errNoName)
+		return
+	}
+	for utf8.RuneCountInString(name) > 20 {
+		_, size := utf8.DecodeLastRuneInString(name)
+		name = name[:len(name)-size]
+	}
+	if len(r.seats) >= game.MaxPlayers {
+		sendError(a.conn, errFull)
+		return
+	}
+	s := &seat{name: name, token: newToken(), conn: a.conn}
+	r.seats = append(r.seats, s)
+	send(a.conn, "bienvenida", protocol.Bienvenida{Codigo: r.Code, Token: s.token, Asiento: len(r.seats) - 1})
+	r.broadcast()
+}
+
+func (r *Room) act(i int, typ string, data json.RawMessage) error {
+	switch typ {
+	case "arrancar":
+		if i != r.host {
+			return errNotHost
+		}
+		if r.game != nil {
+			return errStarted
+		}
+		return r.newGame(i)
+	}
+	return errUnknown
+}
+
+func (r *Room) newGame(by int) error {
+	if len(r.seats) < game.MinPlayers {
+		return errFewPlayers
+	}
+	names := make([]string, len(r.seats))
+	for i, s := range r.seats {
+		names[i] = s.name
+	}
+	g, err := game.New(names, r.rng.Uint64())
+	if err != nil {
+		return err
+	}
+	r.game = g
+	r.event = &protocol.Evento{Tipo: "arranco", Asiento: by}
+	return nil
+}
+
+func (r *Room) view(i int) protocol.Estado {
+	v := protocol.Estado{
+		Codigo:      r.Code,
+		Asiento:     i,
+		Anfitrion:   r.host,
+		Empezada:    r.game != nil,
+		Turno:       -1,
+		Reparte:     -1,
+		Corta:       -1,
+		GanadorMano: -1,
+		Ganador:     -1,
+		TuMano:      []game.Card{},
+		Jugadas:     []game.Meld{},
+		Planilla:    [][]int{},
+	}
+	for _, s := range r.seats {
+		v.Jugadores = append(v.Jugadores, protocol.JugadorVista{Nombre: s.name, Conectado: s.conn != nil})
+	}
+	g := r.game
+	if g == nil {
+		return v
+	}
+	for j, p := range g.Players {
+		v.Jugadores[j].Puntos = p.Score
+		v.Jugadores[j].Afuera = p.Out
+		v.Jugadores[j].Cartas = len(p.Hand)
+	}
+	v.Fase, v.Mano, v.Turno, v.Reparte, v.Corta = g.Phase, g.Round, g.Turn, g.Dealer, g.Cutter()
+	v.TuMano = append(v.TuMano, g.Players[i].Hand...)
+	if top, ok := g.PozoTop(); ok {
+		v.Pozo = &top
+	}
+	v.PozoCartas, v.MazoCartas = len(g.Pozo), len(g.Deck)
+	for _, m := range g.Melds {
+		v.Jugadas = append(v.Jugadas, *m)
+	}
+	v.Planilla = g.Planilla
+	v.UltimoCorte = g.LastCut
+	v.GanadorMano, v.Ganador = g.RoundWinner, g.Winner
+	if g.Phase == game.PhaseRoundOver || g.Phase == game.PhaseGameOver {
+		for _, p := range g.Players {
+			v.ManosFinales = append(v.ManosFinales, append([]game.Card{}, p.Hand...))
+		}
+	}
+	v.Evento = r.event
+	return v
+}
+
+func (r *Room) broadcast() {
+	for i, s := range r.seats {
+		if s.conn != nil {
+			send(s.conn, "estado", r.view(i))
+		}
+	}
+}
+
+func (r *Room) seatOf(c Conn) int {
+	for i, s := range r.seats {
+		if s.conn == c {
+			return i
+		}
+	}
+	return -1
+}
+
+func send(c Conn, typ string, v any) {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return
+	}
+	msg, err := json.Marshal(protocol.Envelope{Type: typ, Data: data})
+	if err != nil {
+		return
+	}
+	c.Send(msg)
+}
+
+func sendError(c Conn, err error) {
+	send(c, "error", protocol.ErrorMsg{Message: err.Error()})
+}

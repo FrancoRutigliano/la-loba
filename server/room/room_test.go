@@ -1,0 +1,112 @@
+package room
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"laloba/server/game"
+	"laloba/server/protocol"
+)
+
+type fakeConn struct{ msgs chan []byte }
+
+func newFake() *fakeConn { return &fakeConn{msgs: make(chan []byte, 512)} }
+
+func (f *fakeConn) Send(b []byte) {
+	select {
+	case f.msgs <- b:
+	default:
+	}
+}
+
+func raw(v any) json.RawMessage {
+	b, _ := json.Marshal(v)
+	return b
+}
+
+// next waits for the next message of type typ, skipping the others.
+func next(t *testing.T, f *fakeConn, typ string) json.RawMessage {
+	t.Helper()
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case b := <-f.msgs:
+			var env protocol.Envelope
+			_ = json.Unmarshal(b, &env)
+			if env.Type == typ {
+				return env.Data
+			}
+		case <-deadline:
+			t.Fatalf("no llegó ningún %q", typ)
+		}
+	}
+}
+
+// until waits for a table state that matches ok.
+func until(t *testing.T, f *fakeConn, ok func(protocol.Estado) bool) protocol.Estado {
+	t.Helper()
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case b := <-f.msgs:
+			var env protocol.Envelope
+			_ = json.Unmarshal(b, &env)
+			if env.Type != "estado" {
+				continue
+			}
+			var e protocol.Estado
+			_ = json.Unmarshal(env.Data, &e)
+			if ok(e) {
+				return e
+			}
+		case <-deadline:
+			t.Fatal("el estado esperado no llegó")
+		}
+	}
+}
+
+func errorMsg(t *testing.T, f *fakeConn) string {
+	t.Helper()
+	var e protocol.ErrorMsg
+	_ = json.Unmarshal(next(t, f, "error"), &e)
+	return e.Message
+}
+
+// sit creates a table and seats the given players; the first one is the host.
+func sit(t *testing.T, hub *Hub, names ...string) (*Room, []*fakeConn, []protocol.Bienvenida) {
+	t.Helper()
+	r := hub.Create()
+	var conns []*fakeConn
+	var welcomes []protocol.Bienvenida
+	for _, n := range names {
+		f := newFake()
+		r.Post(f, "unirse", raw(protocol.Unirse{Codigo: r.Code, Nombre: n}))
+		var b protocol.Bienvenida
+		_ = json.Unmarshal(next(t, f, "bienvenida"), &b)
+		conns = append(conns, f)
+		welcomes = append(welcomes, b)
+	}
+	return r, conns, welcomes
+}
+
+func TestLobbyYArranque(t *testing.T) {
+	r, c, b := sit(t, NewHub(time.Hour, time.Hour), "Ana", "Beto")
+	if b[0].Asiento != 0 || b[1].Asiento != 1 || b[0].Token == "" || b[0].Token == b[1].Token {
+		t.Fatalf("bienvenidas %+v", b)
+	}
+	until(t, c[0], func(e protocol.Estado) bool { return len(e.Jugadores) == 2 })
+
+	r.Post(c[1], "arrancar", nil)
+	if msg := errorMsg(t, c[1]); msg != errNotHost.Error() {
+		t.Fatalf("error = %q", msg)
+	}
+	r.Post(c[0], "arrancar", nil)
+	until(t, c[1], func(e protocol.Estado) bool { return e.Empezada && e.Fase == game.PhaseCut })
+
+	tarde := newFake()
+	r.Post(tarde, "unirse", raw(protocol.Unirse{Codigo: r.Code, Nombre: "Caro"}))
+	if msg := errorMsg(t, tarde); msg != errStarted.Error() {
+		t.Fatalf("error = %q", msg)
+	}
+}
