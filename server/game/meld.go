@@ -85,3 +85,17 @@ func validateEscalera(start int, cards []Card) error {
 	}
 	return nil
 }
+
+// AcceptsTwin reports whether c can be sopada on this pata: it must be the
+// twin of one of its cards (same number and same suit, other deck).
+func (m *Meld) AcceptsTwin(c Card) bool {
+	if m.Kind != Pata {
+		return false
+	}
+	for _, mc := range m.Cards {
+		if mc.IsTwin(c) {
+			return true
+		}
+	}
+	return false
+}

@@ -52,3 +52,16 @@ func TestNewEscalera(t *testing.T) {
 		})
 	}
 }
+
+func TestAcceptsTwin(t *testing.T) {
+	m, _ := NewPata(cs("K♠ K♥ K♦"))
+	if !m.AcceptsTwin(c("K♥'")) {
+		t.Error("la gemela K♥' entra")
+	}
+	if m.AcceptsTwin(c("K♣")) {
+		t.Error("K♣ no está en la pata, no entra")
+	}
+	if m.AcceptsTwin(c("Q♥'")) {
+		t.Error("otro número no entra")
+	}
+}

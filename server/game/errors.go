@@ -14,11 +14,14 @@ var (
 	ErrPozoEmpty     = errors.New("El pozo está vacío.")
 	ErrPozoNotUsed   = errors.New("La carta del pozo solo se levanta si la usás en esa jugada.")
 	ErrBadPlay       = errors.New("Esa jugada no existe.")
+	ErrMeldNotFound  = errors.New("Esa jugada no está en la mesa.")
 
-	ErrPataSize  = errors.New("Una pata son 3 cartas.")
-	ErrPataJoker = errors.New("El joker no va en las patas.")
-	ErrPataRank  = errors.New("Las cartas de una pata tienen que ser del mismo número.")
-	ErrPataSuits = errors.New("Las cartas de una pata tienen que ser de distinto palo.")
+	ErrPataSize    = errors.New("Una pata son 3 cartas.")
+	ErrPataJoker   = errors.New("El joker no va en las patas.")
+	ErrPataRank    = errors.New("Las cartas de una pata tienen que ser del mismo número.")
+	ErrPataSuits   = errors.New("Las cartas de una pata tienen que ser de distinto palo.")
+	ErrNotTwin     = errors.New("En una pata solo se sopa la gemela de una de sus cartas.")
+	ErrSopePataOne = errors.New("En una pata se sopa de a una carta.")
 
 	ErrEscaleraShort  = errors.New("Una escalera tiene al menos 3 cartas.")
 	ErrEscaleraSuit   = errors.New("La escalera tiene que ser toda del mismo palo.")

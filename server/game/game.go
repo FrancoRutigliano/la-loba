@@ -45,11 +45,13 @@ type PlayKind string
 const (
 	PlayPata     PlayKind = "pata"
 	PlayEscalera PlayKind = "escalera"
+	PlaySopePata PlayKind = "sope_pata"
 )
 
 // Play describes one move.
 //   - pata: Cards are the 3 card IDs.
 //   - escalera: Cards in order and Start, the value of the first one.
+//   - sope_pata: Meld and Cards with the single twin card.
 type Play struct {
 	Kind  PlayKind `json:"kind"`
 	Cards []int    `json:"cards"`
@@ -236,6 +238,29 @@ func (g *Game) apply(player int, pl Play) error {
 		g.removeFromHand(player, pl.Cards)
 		return nil
 
+	case PlaySopePata:
+		m := g.meld(pl.Meld)
+		if m == nil || m.Kind != Pata {
+			return ErrMeldNotFound
+		}
+		if len(pl.Cards) != 1 {
+			return ErrSopePataOne
+		}
+		cards, err := g.fromHand(player, pl.Cards)
+		if err != nil {
+			return err
+		}
+		if !m.AcceptsTwin(cards[0]) {
+			return ErrNotTwin
+		}
+		if len(p.Hand) < 2 {
+			return ErrNeedTapCard
+		}
+		// La gemela sopada no queda en la pata: va al pozo.
+		g.removeFromHand(player, pl.Cards)
+		g.Pozo = append(g.Pozo, cards[0])
+		return nil
+
 	}
 	return ErrBadPlay
 }
@@ -284,6 +309,15 @@ func (g *Game) pop() Card {
 	c := g.Deck[len(g.Deck)-1]
 	g.Deck = g.Deck[:len(g.Deck)-1]
 	return c
+}
+
+func (g *Game) meld(id int) *Meld {
+	for _, m := range g.Melds {
+		if m.ID == id {
+			return m
+		}
+	}
+	return nil
 }
 
 // fromHand returns the cards with these IDs from the player's hand.

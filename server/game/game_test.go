@@ -132,3 +132,22 @@ func TestTakePozo(t *testing.T) {
 		t.Fatalf("pozo = %s", top)
 	}
 }
+
+func TestSopePata(t *testing.T) {
+	// Ejemplo de REGLAS: tenés 7, robás (8), sopás (7), tirás (6).
+	g := table(t, "2♣", "9♦", "K♥' 3♠ 4♠ 5♠ 6♠ 8♣ 9♣", "K♠ K♥ K♦ 5♥")
+	pata := lay(g, 1, ok(NewPata(cs("K♠ K♥ K♦"))))
+	g.DrawDeck(0)
+	wantErr(t, g.Play(0, Play{Kind: PlaySopePata, Meld: pata, Cards: ids("3♠")}), ErrNotTwin)
+	wantErr(t, g.Play(0, Play{Kind: PlaySopePata, Meld: pata, Cards: ids("K♥'")}), nil)
+	if len(g.Players[0].Hand) != 7 || len(g.meld(pata).Cards) != 3 {
+		t.Fatalf("mano %d, pata %d", len(g.Players[0].Hand), len(g.meld(pata).Cards))
+	}
+	if top, _ := g.PozoTop(); top != c("K♥'") {
+		t.Fatalf("la gemela tendría que ir al pozo, el pozo tiene %s", top)
+	}
+	wantErr(t, g.Discard(0, c("9♣").ID), nil)
+	if len(g.Players[0].Hand) != 6 {
+		t.Fatalf("mano %d, quería 6", len(g.Players[0].Hand))
+	}
+}
