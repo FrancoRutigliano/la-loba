@@ -4,6 +4,10 @@ import "errors"
 
 // Every rejection carries a message in Spanish that the client can show as is.
 var (
+	ErrPlayers    = errors.New("La mesa es de 2 a 6 jugadores.")
+	ErrWrongPhase = errors.New("Ahora no podés hacer eso.")
+	ErrNotCutter  = errors.New("Corta el de la derecha del que reparte.")
+
 	ErrPataSize  = errors.New("Una pata son 3 cartas.")
 	ErrPataJoker = errors.New("El joker no va en las patas.")
 	ErrPataRank  = errors.New("Las cartas de una pata tienen que ser del mismo número.")
