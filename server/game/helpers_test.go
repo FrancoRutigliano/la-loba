@@ -44,6 +44,14 @@ func ids(s string) []int {
 	return out
 }
 
+// ok unwraps a meld constructor, panicking on a bad test fixture.
+func ok(m Meld, err error) Meld {
+	if err != nil {
+		panic(err)
+	}
+	return m
+}
+
 func wantErr(t *testing.T, got, want error) {
 	t.Helper()
 	if got != want {
