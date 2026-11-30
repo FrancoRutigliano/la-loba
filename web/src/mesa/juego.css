@@ -110,6 +110,20 @@
   font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
+.burbuja {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--chalk);
+  color: #2a1f14;
+  padding: 4px 12px;
+  border-radius: 14px;
+  white-space: nowrap;
+  font-size: 18px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  z-index: 5;
+}
 
 .jugadas-de {
   position: absolute;
@@ -160,6 +174,8 @@
 .mano .carta { margin-left: -14px; }
 .mano .carta:first-child { margin-left: 0; }
 .acciones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-content: flex-end; }
+.reacciones { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; margin-top: 6px; }
+.reacciones button { font-size: 14px; padding: 3px 8px; border-width: 1px; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 button:disabled:hover { transform: none; }
 

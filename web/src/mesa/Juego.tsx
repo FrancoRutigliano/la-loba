@@ -7,6 +7,15 @@ import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPal
 type Send = (type: string, data?: unknown) => void;
 type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" } | { de: "joker"; meld: number; id: number };
 
+export const REACCIONES: Record<string, string> = {
+  uh: "¡Uh!",
+  suerte: "¡Qué suerte!",
+  dale: "¡Dale que va!",
+  cerre: "¡Te cerré!",
+  mate: "Un mate",
+  aullido: "¡Auuu!",
+};
+
 // Asientos en óvalo: vos abajo y el resto en el orden en que se juega
 // (en contra de las agujas del reloj: el que sigue queda a tu derecha).
 const angulo = (k: number, n: number) => ((90 - (k * 360) / n) * Math.PI) / 180;
@@ -20,7 +29,7 @@ interface Props {
   conectado: boolean;
 }
 
-export default function Juego({ e, send, avisar, conectado }: Props) {
+export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const yo = e.asiento;
   const n = e.jugadores.length;
   const miTurno = e.turno === yo;
@@ -32,6 +41,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   const [pozoSel, setPozoSel] = useState(false);
   const [orden, setOrden] = useState<number[]>([]);
   const [ahora, setAhora] = useState(() => Date.now());
+  const [burbujas, setBurbujas] = useState<Record<number, string>>({});
   const [sobre, setSobre] = useState<string | null>(null);
   const arrastre = useRef<Arrastre | null>(null);
 
@@ -49,6 +59,17 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   useEffect(() => {
     if (!puedoRobar) setPozoSel(false);
   }, [puedoRobar]);
+
+  useEffect(() => {
+    if (!reaccion) return;
+    const { asiento, tipo } = reaccion;
+    setBurbujas((b) => ({ ...b, [asiento]: REACCIONES[tipo] ?? tipo }));
+    setTimeout(() => setBurbujas((b) => {
+      const c = { ...b };
+      delete c[asiento];
+      return c;
+    }), 2600);
+  }, [reaccion]);
 
   const porId = new Map(e.tuMano.map((c) => [c.id, c]));
   const mano = orden.map((id) => porId.get(id)).filter((c): c is Card => !!c);
@@ -219,6 +240,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
           const ang = angulo((i - yo + n) % n, n);
           return (
             <div key={i} className={`asiento${actua === i ? " turno" : ""}${j.afuera ? " afuera" : ""}`} style={punto(ang, 42, 36)}>
+              {burbujas[i] && <div className="burbuja">{burbujas[i]}</div>}
               <div className="asiento-nombre">{j.nombre}</div>
               <div className="asiento-datos">{j.puntos} pts · {j.cartas} cartas</div>
               <div className="abanico" aria-hidden="true">
@@ -286,6 +308,7 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
       <div className="mano-zona">
         <div className="yo">
           <div className={`asiento yo-placa${actua === yo ? " turno" : ""}`}>
+            {burbujas[yo] && <div className="burbuja">{burbujas[yo]}</div>}
             <div className="asiento-nombre">{nombre(yo)}</div>
             <div className="asiento-datos">{e.jugadores[yo]?.puntos ?? 0} pts{e.reparte === yo ? " · reparte" : ""}</div>
             {actua === yo && segs !== null && <div className="reloj">{segs}</div>}
@@ -323,6 +346,11 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
           )}
           {pasar && <button type="button" onClick={() => send("pasar_sin_tirar", { jugadas: [pasar] })}>Pasar sin tirar</button>}
           {(sel.length > 0 || pozoSel) && <button type="button" className="link" onClick={limpiar}>Soltar</button>}
+          <div className="reacciones">
+            {Object.entries(REACCIONES).map(([k, v]) => (
+              <button type="button" key={k} onClick={() => send("reaccion", { tipo: k })}>{v}</button>
+            ))}
+          </div>
         </div>
       </div>
 
