@@ -1,0 +1,5 @@
+packages:
+  - path: "laloba/server/protocol"
+    output_path: "../web/src/protocol/types.ts"
+    frontmatter: |
+      // Generado por tygo desde server/protocol. No editar a mano: `make types`.
