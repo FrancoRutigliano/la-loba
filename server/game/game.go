@@ -160,6 +160,32 @@ func (g *Game) DrawDeck(player int) error {
 	return nil
 }
 
+// TakePozo picks up the top of the pozo instead of drawing. It is only
+// allowed together with a play that uses that card; if the play is not
+// valid nothing changes.
+func (g *Game) TakePozo(player int, pl Play) error {
+	if err := g.checkTurn(player, PhaseDraw); err != nil {
+		return err
+	}
+	top, ok := g.PozoTop()
+	if !ok {
+		return ErrPozoEmpty
+	}
+	if !slices.Contains(pl.Cards, top.ID) {
+		return ErrPozoNotUsed
+	}
+	p := g.Players[player]
+	p.Hand = append(p.Hand, top)
+	g.Pozo = g.Pozo[:len(g.Pozo)-1]
+	if err := g.apply(player, pl); err != nil {
+		p.Hand = p.Hand[:len(p.Hand)-1]
+		g.Pozo = append(g.Pozo, top)
+		return err
+	}
+	g.Phase = PhasePlay
+	return nil
+}
+
 // Play lays down or sopa during the turn, as many times as the player wants.
 func (g *Game) Play(player int, pl Play) error {
 	if err := g.checkTurn(player, PhasePlay); err != nil {

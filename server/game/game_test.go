@@ -114,3 +114,21 @@ func TestLayAndKeepTapCard(t *testing.T) {
 	g2.Phase = PhasePlay
 	wantErr(t, g2.Play(0, Play{Kind: PlayPata, Cards: ids("7♠ 7♥ 7♦")}), ErrNeedTapCard)
 }
+
+func TestTakePozo(t *testing.T) {
+	g := table(t, "2♣", "9♦ K♣", "K♠ K♥ 4♠", "5♥ 6♥")
+	// Levantar sin usarla no se puede.
+	wantErr(t, g.TakePozo(0, Play{Kind: PlayPata, Cards: ids("K♠ K♥ 4♠")}), ErrPozoNotUsed)
+	// Una jugada inválida con la del pozo no cambia nada.
+	wantErr(t, g.TakePozo(0, Play{Kind: PlayEscalera, Start: 11, Cards: ids("K♣ K♠ K♥")}), ErrEscaleraSeq)
+	if top, _ := g.PozoTop(); top != c("K♣") || len(g.Players[0].Hand) != 3 || g.Phase != PhaseDraw {
+		t.Fatal("la jugada rechazada tocó el pozo o la mano")
+	}
+	wantErr(t, g.TakePozo(0, Play{Kind: PlayPata, Cards: ids("K♠ K♥ K♣")}), nil)
+	if g.Phase != PhasePlay || handString(g.Players[0].Hand) != "4♠" {
+		t.Fatalf("fase %s mano %s", g.Phase, handString(g.Players[0].Hand))
+	}
+	if top, _ := g.PozoTop(); top != c("9♦") {
+		t.Fatalf("pozo = %s", top)
+	}
+}

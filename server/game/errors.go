@@ -11,6 +11,8 @@ var (
 	ErrCardNotInHand = errors.New("Esa carta no está en tu mano.")
 	ErrRepeatedCard  = errors.New("Usaste la misma carta dos veces.")
 	ErrNeedTapCard   = errors.New("Te quedarías sin carta para tapar el pozo.")
+	ErrPozoEmpty     = errors.New("El pozo está vacío.")
+	ErrPozoNotUsed   = errors.New("La carta del pozo solo se levanta si la usás en esa jugada.")
 	ErrBadPlay       = errors.New("Esa jugada no existe.")
 
 	ErrPataSize  = errors.New("Una pata son 3 cartas.")
