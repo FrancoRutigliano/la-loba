@@ -1,0 +1,68 @@
+import type { Card, Meld } from "../protocol/game";
+
+const SUITS = ["", "♠", "♥", "♦", "♣"];
+const RANKS: Record<number, string> = { 1: "A", 11: "J", 12: "Q", 13: "K" };
+
+export const esJoker = (c: Card) => c.suit === 0;
+export const etiqueta = (c: Card) => (esJoker(c) ? "JK" : `${RANKS[c.rank] ?? c.rank}${SUITS[c.suit]}`);
+export const esRoja = (c: Card) => c.suit === 2 || c.suit === 3;
+
+export interface Armado {
+  start: number;
+  cards: Card[];
+}
+
+/**
+ * Ordena cartas sueltas como escalera: reales por valor, jokers en los huecos
+ * y, si sobran, en las puntas. El As va abajo salvo que haya figuras altas.
+ * Devuelve null si no se puede armar; el servidor igual valida todo.
+ */
+export function armarEscalera(cartas: Card[]): Armado | null {
+  const reales = cartas.filter((c) => !esJoker(c));
+  const jokers = cartas.filter(esJoker);
+  if (reales.length < 2 || reales.some((c) => c.suit !== reales[0].suit)) return null;
+  for (const asAlto of [false, true]) {
+    const valor = (c: Card) => (c.rank === 1 ? (asAlto ? 14 : 1) : c.rank);
+    const orden = [...reales].sort((a, b) => valor(a) - valor(b));
+    const vals = orden.map(valor);
+    if (new Set(vals).size !== vals.length) continue;
+    const min = vals[0], max = vals[vals.length - 1];
+    const huecos = max - min + 1 - reales.length;
+    if (huecos > jokers.length) continue;
+    const libres = [...jokers];
+    const out: Card[] = [];
+    for (let v = min; v <= max; v++) {
+      const real = orden.find((c) => valor(c) === v);
+      out.push(real ?? libres.pop()!);
+    }
+    let start = min;
+    if (libres.length > 0 && max < 14) out.push(libres.pop()!);
+    if (libres.length > 0 && min > 1) {
+      out.unshift(libres.pop()!);
+      start--;
+    }
+    if (libres.length > 0) continue;
+    if (out.some((c, i) => i > 0 && esJoker(c) && esJoker(out[i - 1]))) continue;
+    return { start, cards: out };
+  }
+  return null;
+}
+
+/** Agrega cartas a una punta de una escalera de la mesa, sin mover sus jokers. */
+export function soparEscalera(m: Meld, nuevas: Card[], lado: "izq" | "der"): Armado | null {
+  const reales = nuevas.filter((c) => !esJoker(c));
+  const jokers = nuevas.filter(esJoker);
+  const n = nuevas.length;
+  const fin = m.start! + m.cards.length - 1;
+  const desde = lado === "izq" ? m.start! - n : fin + 1;
+  if (desde < 1 || desde + n - 1 > 14) return null;
+  const agregadas: Card[] = [];
+  for (let v = desde; v < desde + n; v++) {
+    const i = reales.findIndex((c) => c.rank === v || (c.rank === 1 && (v === 1 || v === 14)));
+    if (i >= 0) agregadas.push(reales.splice(i, 1)[0]);
+    else if (jokers.length > 0) agregadas.push(jokers.pop()!);
+    else return null;
+  }
+  if (lado === "izq") return { start: desde, cards: [...agregadas, ...m.cards] };
+  return { start: m.start!, cards: [...m.cards, ...agregadas] };
+}

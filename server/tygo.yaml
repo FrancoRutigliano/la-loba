@@ -1,5 +1,18 @@
 packages:
+  - path: "laloba/server/game"
+    output_path: "../web/src/protocol/game.ts"
+    exclude_files: ["errors.go"]
+    frontmatter: |
+      // Generado por tygo desde server/game. No editar a mano: `make types`.
   - path: "laloba/server/protocol"
     output_path: "../web/src/protocol/types.ts"
+    type_mappings:
+      game.Card: "Card"
+      game.Meld: "Meld"
+      game.Play: "Play"
+      game.Phase: "Phase"
+      game.CutResult: "CutResult"
+      json.RawMessage: "unknown"
     frontmatter: |
       // Generado por tygo desde server/protocol. No editar a mano: `make types`.
+      import type { Card, CutResult, Meld, Phase, Play } from "./game";

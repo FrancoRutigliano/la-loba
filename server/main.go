@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"laloba/server/room"
 )
 
 func main() {
@@ -20,7 +22,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           newMux(staticDir),
+		Handler:           newMux(staticDir, room.NewHub(room.TurnTimeout, room.IdleTimeout)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -42,12 +44,13 @@ func main() {
 	}
 }
 
-func newMux(staticDir string) *http.ServeMux {
+func newMux(staticDir string, hub *room.Hub) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok"))
 	})
+	mux.HandleFunc("GET /ws", hub.ServeWS)
 	mux.Handle("/", spaHandler(staticDir))
 	return mux
 }

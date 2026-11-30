@@ -49,6 +49,7 @@ Sopar es agregar cartas tuyas a una jugada que ya está en la mesa, **tuya o de 
 - Sobre K♠ K♥ K♦ entra otro K♠, K♥ o K♦. El K♣ **no** entra nunca.
 - La carta sopada **va al pozo**, no queda en la pata. Por eso la pata siempre tiene 3 cartas.
 - Después seguís jugando o tirás tu descarte normal.
+- **Vale levantar del pozo la gemela de una pata y soparla enseguida**: la carta vuelve al pozo y ese turno no robaste nada.
 
 ### En una escalera
 - Una o varias cartas en **cualquiera de las dos puntas**, hasta el As.

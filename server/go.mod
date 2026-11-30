@@ -4,6 +4,8 @@ go 1.25.0
 
 tool github.com/gzuidhof/tygo
 
+require github.com/coder/websocket v1.8.15
+
 require (
 	github.com/fatih/structtag v1.2.0 // indirect
 	github.com/gzuidhof/tygo v0.2.21 // indirect
