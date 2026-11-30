@@ -151,3 +151,21 @@ func TestSopePata(t *testing.T) {
 		t.Fatalf("mano %d, quería 6", len(g.Players[0].Hand))
 	}
 }
+
+func TestSopeEscaleraAjena(t *testing.T) {
+	// Se puede sopar en lo de otro aunque vos no hayas bajado nada.
+	g := table(t, "2♣", "9♦", "5♥ 6♥ 7♥ 9♠", "Q♣")
+	esc := lay(g, 1, ok(NewEscalera(1, cs("A♥ 2♥ 3♥ JK1"))))
+	g.DrawDeck(0)
+	wantErr(t, g.Play(0, Play{Kind: PlaySopeEscalera, Meld: esc, Start: 1, Cards: ids("A♥ 2♥ 3♥ JK1 5♥ 6♥ 7♥")}), nil)
+	m := g.meld(esc)
+	if len(m.Cards) != 7 || !m.JokerLocked(3) {
+		t.Fatalf("escalera %s", handString(m.Cards))
+	}
+	if handString(g.Players[0].Hand) != "9♠ 2♣" {
+		t.Fatalf("mano %s", handString(g.Players[0].Hand))
+	}
+	// Una carta de la mesa no se puede traer de la mano de otro ni repetir.
+	wantErr(t, g.Play(0, Play{Kind: PlaySopeEscalera, Meld: esc, Start: 1, Cards: ids("A♥ 2♥ 3♥ JK1 5♥ 6♥ 7♥ 8♥")}), ErrCardNotInHand)
+	wantErr(t, g.Play(0, Play{Kind: PlaySopeEscalera, Meld: esc, Start: 1, Cards: ids("A♥ A♥ 3♥ JK1 5♥ 6♥ 7♥")}), ErrRepeatedCard)
+}

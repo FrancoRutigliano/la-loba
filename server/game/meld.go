@@ -99,3 +99,62 @@ func (m *Meld) AcceptsTwin(c Card) bool {
 	}
 	return false
 }
+
+// JokerLocked reports whether the card at index i is a joker enclosed between
+// real cards. Two jokers are never adjacent, so any joker that is not at an
+// end is enclosed.
+func (m *Meld) JokerLocked(i int) bool {
+	return m.Kind == Escalera && m.Cards[i].IsJoker() && i > 0 && i < len(m.Cards)-1
+}
+
+// Rearrange applies a sope on an escalera. The caller sends the whole new
+// escalera (start and cards in order), which must hold every card already on
+// the table plus `added` new ones. Real cards keep their value, enclosed
+// jokers keep theirs, and a free joker (at an end) may move wherever the
+// player wants as long as the escalera stays valid.
+func (m *Meld) Rearrange(start int, cards []Card, added int) error {
+	if m.Kind != Escalera {
+		return ErrBadPlay
+	}
+	if len(cards) != len(m.Cards)+added {
+		return ErrTableCards
+	}
+	oldValue := make(map[int]int, len(m.Cards))
+	locked := map[int]bool{}
+	for i, c := range m.Cards {
+		oldValue[c.ID] = m.Start + i
+		if m.JokerLocked(i) {
+			locked[c.ID] = true
+		}
+	}
+
+	kept, moved := 0, false
+	for i, c := range cards {
+		old, onTable := oldValue[c.ID]
+		if !onTable {
+			continue
+		}
+		kept++
+		v := start + i
+		switch {
+		case v == old:
+		case !c.IsJoker():
+			return ErrTableCards
+		case locked[c.ID]:
+			return ErrLockedJoker
+		default:
+			moved = true
+		}
+	}
+	if kept != len(m.Cards) {
+		return ErrTableCards
+	}
+	if added == 0 && !moved {
+		return ErrNothingChanged
+	}
+	if err := validateEscalera(start, cards); err != nil {
+		return err
+	}
+	m.Start, m.Cards = start, cards
+	return nil
+}

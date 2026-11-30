@@ -30,4 +30,7 @@ var (
 	ErrAceMiddle      = errors.New("El As solo va en las puntas de la escalera.")
 	ErrJokersTogether = errors.New("No puede haber dos jokers seguidos.")
 	ErrFewRealCards   = errors.New("Una escalera necesita al menos 2 cartas reales.")
+	ErrLockedJoker    = errors.New("Ese joker está encerrado y no se mueve más.")
+	ErrTableCards     = errors.New("Las cartas de la mesa no se sacan ni se cambian de lugar.")
+	ErrNothingChanged = errors.New("La escalera quedó igual.")
 )

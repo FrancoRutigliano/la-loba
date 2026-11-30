@@ -43,15 +43,18 @@ type CutResult struct {
 type PlayKind string
 
 const (
-	PlayPata     PlayKind = "pata"
-	PlayEscalera PlayKind = "escalera"
-	PlaySopePata PlayKind = "sope_pata"
+	PlayPata         PlayKind = "pata"
+	PlayEscalera     PlayKind = "escalera"
+	PlaySopePata     PlayKind = "sope_pata"
+	PlaySopeEscalera PlayKind = "sope_escalera"
 )
 
 // Play describes one move.
 //   - pata: Cards are the 3 card IDs.
 //   - escalera: Cards in order and Start, the value of the first one.
 //   - sope_pata: Meld and Cards with the single twin card.
+//   - sope_escalera: Meld, and the whole new escalera in Cards and Start
+//     (table cards plus the new ones, see Meld.Rearrange).
 type Play struct {
 	Kind  PlayKind `json:"kind"`
 	Cards []int    `json:"cards"`
@@ -261,6 +264,48 @@ func (g *Game) apply(player int, pl Play) error {
 		g.Pozo = append(g.Pozo, cards[0])
 		return nil
 
+	case PlaySopeEscalera:
+		m := g.meld(pl.Meld)
+		if m == nil || m.Kind != Escalera {
+			return ErrMeldNotFound
+		}
+		if hasRepeats(pl.Cards) {
+			return ErrRepeatedCard
+		}
+		onTable := make(map[int]Card, len(m.Cards))
+		for _, c := range m.Cards {
+			onTable[c.ID] = c
+		}
+		var addedIDs []int
+		for _, id := range pl.Cards {
+			if _, ok := onTable[id]; !ok {
+				addedIDs = append(addedIDs, id)
+			}
+		}
+		added, err := g.fromHand(player, addedIDs)
+		if err != nil {
+			return err
+		}
+		if len(p.Hand)-len(added) < 1 {
+			return ErrNeedTapCard
+		}
+		inHand := make(map[int]Card, len(added))
+		for _, c := range added {
+			inHand[c.ID] = c
+		}
+		cards := make([]Card, len(pl.Cards))
+		for i, id := range pl.Cards {
+			if c, ok := onTable[id]; ok {
+				cards[i] = c
+			} else {
+				cards[i] = inHand[id]
+			}
+		}
+		if err := m.Rearrange(pl.Start, cards, len(added)); err != nil {
+			return err
+		}
+		g.removeFromHand(player, addedIDs)
+		return nil
 	}
 	return ErrBadPlay
 }

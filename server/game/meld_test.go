@@ -53,6 +53,102 @@ func TestNewEscalera(t *testing.T) {
 	}
 }
 
+func TestRearrange(t *testing.T) {
+	tests := []struct {
+		name        string
+		start       int
+		table       string // escalera en la mesa
+		newStart    int
+		newCards    string // escalera completa propuesta
+		added       int
+		want        error
+		lockedJoker int // índice que tiene que quedar encerrado, -1 si no importa
+	}{
+		{
+			name:  "sopar 5 6 7 encierra al joker (ejemplo de REGLAS)",
+			start: 1, table: "A♥ 2♥ 3♥ JK1",
+			newStart: 1, newCards: "A♥ 2♥ 3♥ JK1 5♥ 6♥ 7♥", added: 3,
+			lockedJoker: 3,
+		},
+		{
+			name:  "correr el joker libre para poner el As (ejemplo de REGLAS)",
+			start: 3, table: "3♥ 4♥ JK1",
+			newStart: 1, newCards: "A♥ JK1 3♥ 4♥", added: 1,
+			lockedJoker: 1,
+		},
+		{
+			name:  "poner la carta real donde estaba el joker y correrlo a la punta",
+			start: 1, table: "A♥ 2♥ 3♥ JK1",
+			newStart: 1, newCards: "A♥ 2♥ 3♥ 4♥ JK1", added: 1,
+			lockedJoker: -1,
+		},
+		{
+			name:  "sopar un joker solo en la punta",
+			start: 3, table: "3♥ 4♥ 5♥",
+			newStart: 3, newCards: "3♥ 4♥ 5♥ JK1", added: 1,
+			lockedJoker: -1,
+		},
+		{
+			name:  "el joker encerrado no se mueve",
+			start: 1, table: "A♥ JK1 3♥ 4♥",
+			newStart: 1, newCards: "A♥ 2♥ 3♥ 4♥ JK1", added: 1,
+			want: ErrLockedJoker, lockedJoker: -1,
+		},
+		{
+			name:  "no se cambia de lugar una carta real",
+			start: 3, table: "3♥ 4♥ 5♥",
+			newStart: 4, newCards: "3♥ 4♥ 5♥ 6♥", added: 1,
+			want: ErrTableCards, lockedJoker: -1,
+		},
+		{
+			name:  "no se saca una carta de la mesa",
+			start: 3, table: "3♥ 4♥ 5♥ JK1",
+			newStart: 3, newCards: "3♥ 4♥ 5♥ 6♥", added: 1,
+			want: ErrTableCards, lockedJoker: -1,
+		},
+		{
+			name:  "quedó igual",
+			start: 3, table: "3♥ 4♥ 5♥",
+			newStart: 3, newCards: "3♥ 4♥ 5♥", added: 0,
+			want: ErrNothingChanged, lockedJoker: -1,
+		},
+		{
+			name:  "mover el joker libre sin agregar cartas",
+			start: 3, table: "3♥ 4♥ JK1",
+			newStart: 2, newCards: "JK1 3♥ 4♥", added: 0,
+			lockedJoker: -1,
+		},
+		{
+			name:  "el sope tiene que seguir el palo",
+			start: 3, table: "3♥ 4♥ 5♥",
+			newStart: 3, newCards: "3♥ 4♥ 5♥ 6♠", added: 1,
+			want: ErrEscaleraSuit, lockedJoker: -1,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, err := NewEscalera(tt.start, cs(tt.table))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = m.Rearrange(tt.newStart, cs(tt.newCards), tt.added)
+			wantErr(t, err, tt.want)
+			if err != nil {
+				if handString(m.Cards) != handString(cs(tt.table)) || m.Start != tt.start {
+					t.Fatalf("una jugada rechazada cambió la mesa: %s", handString(m.Cards))
+				}
+				return
+			}
+			if m.Start != tt.newStart || handString(m.Cards) != handString(cs(tt.newCards)) {
+				t.Fatalf("quedó %d %s", m.Start, handString(m.Cards))
+			}
+			if tt.lockedJoker >= 0 && !m.JokerLocked(tt.lockedJoker) {
+				t.Fatalf("el joker en %d tendría que estar encerrado", tt.lockedJoker)
+			}
+		})
+	}
+}
+
 func TestAcceptsTwin(t *testing.T) {
 	m, _ := NewPata(cs("K♠ K♥ K♦"))
 	if !m.AcceptsTwin(c("K♥'")) {
