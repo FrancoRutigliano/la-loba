@@ -95,6 +95,7 @@ type Evento struct {
 	// Tipo: arranco, corte, robo, levanto_pozo, jugo, descarto, tapo,
 	// paso, tiempo, nueva_mano.
 	Tipo    string     `json:"tipo"`
+	Seq     int        `json:"seq"` // crece con cada evento de la mesa
 	Asiento int        `json:"asiento"`
 	Jugada  *game.Play `json:"jugada,omitempty"`
 	Carta   *game.Card `json:"carta,omitempty"`
