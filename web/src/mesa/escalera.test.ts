@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Meld } from "../protocol/game";
-import { armarEscalera, detectarJugada, etiqueta, ordenarPorNumero, soparEscalera } from "./escalera";
+import { armarEscalera, detectarJugada, etiqueta, moverJoker, ordenarPorNumero, soparEscalera } from "./escalera";
 
 // "A♥", "10♠", "K♦" o "JK1"; un ' toma la gemela del segundo mazo, como en los tests de Go.
 const SUIT: Record<string, number> = { "♠": 1, "♥": 2, "♦": 3, "♣": 4 };
@@ -62,6 +62,17 @@ describe("soparEscalera", () => {
   });
   it("no pasa del As", () => {
     expect(soparEscalera(esc(12, "Q♥ K♥ A♥"), cs("2♥"), "der")).toBeNull();
+  });
+});
+
+describe("moverJoker", () => {
+  it("pasa el joker libre a la otra punta (ejemplo de REGLAS)", () => {
+    const a = moverJoker(esc(3, "3♥ 4♥ JK1"), c("JK1").id)!;
+    expect(a.start).toBe(2);
+    expect(txt(a.cards)).toBe("JK 3♥ 4♥");
+  });
+  it("no mueve un joker encerrado", () => {
+    expect(moverJoker(esc(1, "A♥ JK1 3♥"), c("JK1").id)).toBeNull();
   });
 });
 

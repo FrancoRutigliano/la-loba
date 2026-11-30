@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "re
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
 import { Carta, Dorso } from "./Carta";
-import { detectarJugada, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
+import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 
 type Send = (type: string, data?: unknown) => void;
-type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" };
+type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" } | { de: "joker"; meld: number; id: number };
 
 // Asientos en óvalo: vos abajo y el resto en el orden en que se juega
 // (en contra de las agujas del reloj: el que sigue queda a tu derecha).
@@ -115,6 +115,13 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
     if (!a) return;
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
     const lado = ev.clientX < r.left + r.width / 2 ? "izq" : "der";
+    if (a.de === "joker") {
+      if (a.meld !== m.id) return;
+      if (!puedoJugar) return avisar("El joker se mueve en tu turno, después de robar.");
+      const nuevo = moverJoker(m, a.id);
+      if (!nuevo) return avisar("Ese joker está encerrado y no se mueve más.");
+      return enviar({ kind: "sope_escalera", meld: m.id, start: nuevo.start, cards: nuevo.cards.map((c) => c.id) }, false);
+    }
     if (a.de === "pozo") return puedoRobar ? sopar(m, [], true, lado) : undefined;
     const cartas = a.ids.map((id) => porId.get(id)).filter((c): c is Card => !!c);
     if (puedoJugar) return sopar(m, cartas, false, lado);
@@ -162,12 +169,21 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
       onDrop={soltarEnJugada(m)}
       title={m.kind === "pata" ? "Pata" : "Escalera: soltá a la izquierda o a la derecha según la punta"}
     >
-      {m.cards.map((c) => {
+      {m.cards.map((c, idx) => {
+        const libre = jokerLibre(m, idx) && puedoJugar;
         return (
           <Carta
             key={c.id}
             c={c}
             mini
+            libre={libre}
+            arrastrable={libre}
+            onDragStart={libre ? (ev) => {
+              arrastre.current = { de: "joker", meld: m.id, id: c.id };
+              ev.dataTransfer.setData("text/plain", "joker");
+            } : undefined}
+            onDragEnd={terminar}
+            titulo={libre ? "Joker libre: arrastralo a la otra punta" : undefined}
           />
         );
       })}

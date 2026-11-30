@@ -76,6 +76,21 @@ export function detectarJugada(cartas: Card[]): Play | null {
   return a ? { kind: "escalera", start: a.start, cards: a.cards.map((c) => c.id) } : null;
 }
 
+/** Pasa un joker libre (en una punta) a la otra punta de su escalera. */
+export function moverJoker(m: Meld, jokerId: number): Armado | null {
+  const i = m.cards.findIndex((c) => c.id === jokerId);
+  const last = m.cards.length - 1;
+  if (i < 0 || !esJoker(m.cards[i]) || (i !== 0 && i !== last)) return null;
+  const cards = i === 0 ? [...m.cards.slice(1), m.cards[0]] : [m.cards[last], ...m.cards.slice(0, last)];
+  const start = i === 0 ? m.start! + 1 : m.start! - 1;
+  if (start < 1 || start + cards.length - 1 > 14) return null;
+  if (cards.some((c, j) => j > 0 && esJoker(c) && esJoker(cards[j - 1]))) return null;
+  return { start, cards };
+}
+
+/** Un joker está libre si está en una punta de su escalera. */
+export const jokerLibre = (m: Meld, i: number) => m.kind === "escalera" && esJoker(m.cards[i]) && (i === 0 || i === m.cards.length - 1);
+
 const rangoBajo = (c: Card) => (esJoker(c) ? 99 : c.rank);
 export const ordenarPorPalo = (cs: Card[]) =>
   [...cs].sort((a, b) => (esJoker(a) ? 9 : a.suit) - (esJoker(b) ? 9 : b.suit) || rangoBajo(a) - rangoBajo(b));
