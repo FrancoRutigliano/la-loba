@@ -1,10 +1,11 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
 import { Carta, Dorso } from "./Carta";
-import { detectarJugada } from "./escalera";
+import { detectarJugada, soparEscalera } from "./escalera";
 
 type Send = (type: string, data?: unknown) => void;
+type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" };
 
 // Asientos en óvalo: vos abajo y el resto en el orden en que se juega
 // (en contra de las agujas del reloj: el que sigue queda a tu derecha).
@@ -30,6 +31,8 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   const [sel, setSel] = useState<number[]>([]);
   const [pozoSel, setPozoSel] = useState(false);
   const [orden, setOrden] = useState<number[]>([]);
+  const [sobre, setSobre] = useState<string | null>(null);
+  const arrastre = useRef<Arrastre | null>(null);
 
   // Tu orden de la mano se respeta; las cartas nuevas van al final.
   useEffect(() => {
@@ -67,6 +70,17 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
     send("descartar", { carta: id });
     limpiar();
   };
+  const sopar = (m: Meld, cartas: Card[], usarPozo: boolean, lado: "izq" | "der") => {
+    const todas = sumarPozo(cartas, usarPozo);
+    if (todas.length === 0) return;
+    if (m.kind === "pata") {
+      if (todas.length !== 1) return avisar("En una pata se sopa de a una carta.");
+      return enviar({ kind: "sope_pata", meld: m.id, cards: [todas[0].id] }, usarPozo);
+    }
+    const a = soparEscalera(m, todas, lado);
+    if (!a) return avisar(`Esas cartas no van ${lado === "izq" ? "al principio" : "al final"} de esa escalera.`);
+    enviar({ kind: "sope_escalera", meld: m.id, start: a.start, cards: a.cards.map((c) => c.id) }, usarPozo);
+  };
 
   const clickMazo = (ev: MouseEvent) => {
     if (meTocaCortar) {
@@ -78,6 +92,45 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
     }
   };
 
+  // Arrastrar: de la mano (para ordenar, sopar o tirar), del pozo, o un joker libre.
+  const terminar = () => {
+    arrastre.current = null;
+    setSobre(null);
+  };
+  const empezarMano = (ev: DragEvent, id: number) => {
+    const ids = sel.includes(id) ? sel : [id];
+    arrastre.current = { de: "mano", ids, pozo: sel.includes(id) && pozoSel };
+    ev.dataTransfer.setData("text/plain", "carta");
+    ev.dataTransfer.effectAllowed = "move";
+  };
+  const permitir = (clave: string) => (ev: DragEvent) => {
+    if (!arrastre.current) return;
+    ev.preventDefault();
+    if (sobre !== clave) setSobre(clave);
+  };
+  const soltarEnJugada = (m: Meld) => (ev: DragEvent) => {
+    ev.preventDefault();
+    const a = arrastre.current;
+    terminar();
+    if (!a) return;
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const lado = ev.clientX < r.left + r.width / 2 ? "izq" : "der";
+    if (a.de === "pozo") return puedoRobar ? sopar(m, [], true, lado) : undefined;
+    const cartas = a.ids.map((id) => porId.get(id)).filter((c): c is Card => !!c);
+    if (puedoJugar) return sopar(m, cartas, false, lado);
+    if (puedoRobar && a.pozo) return sopar(m, cartas, true, lado);
+    avisar(miTurno ? "Primero robá del mazo, o tocá la carta del pozo para usarla." : "Esperá tu turno.");
+  };
+  const soltarEnPozo = (ev: DragEvent) => {
+    ev.preventDefault();
+    const a = arrastre.current;
+    terminar();
+    if (!a || a.de !== "mano") return;
+    if (!puedoJugar) return avisar(miTurno ? "Primero robá." : "Esperá tu turno.");
+    if (a.ids.length !== 1 || a.pozo) return avisar("Al pozo se tira una sola carta.");
+    tirar(a.ids[0]);
+  };
+
   let indicacion = "";
   if (e.fase === "corte") indicacion = meTocaCortar ? "Te toca cortar: hacé clic en el mazo, donde quieras." : `Corta ${nombre(e.corta)}…`;
   else if (e.fase === "robar") indicacion = miTurno ? "Robá del mazo, o tocá la carta del pozo si la vas a usar en una jugada." : `Juega ${nombre(e.turno)}.`;
@@ -86,7 +139,10 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
   const jugada = (m: Meld) => (
     <div
       key={m.id}
-      className={`jugada ${m.kind}`}
+      className={`jugada ${m.kind}${sobre === `m${m.id}` ? " destino" : ""}`}
+      onDragOver={permitir(`m${m.id}`)}
+      onDragLeave={() => setSobre(null)}
+      onDrop={soltarEnJugada(m)}
       title={m.kind === "pata" ? "Pata" : "Escalera: soltá a la izquierda o a la derecha según la punta"}
     >
       {m.cards.map((c) => {
@@ -162,12 +218,18 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
             <span className="etiqueta">Mazo · {e.mazoCartas}</span>
           </div>
           <div className="pila">
-            <div className="pozo">
+            <div className={`pozo${sobre === "pozo" ? " destino" : ""}`} onDragOver={permitir("pozo")} onDragLeave={() => setSobre(null)} onDrop={soltarEnPozo}>
               {e.pozo ? (
                 <Carta
                   c={e.pozo}
                   sel={pozoSel}
                   onClick={puedoRobar ? () => setPozoSel((v) => !v) : undefined}
+                  arrastrable={puedoRobar}
+                  onDragStart={(ev) => {
+                    arrastre.current = { de: "pozo" };
+                    ev.dataTransfer.setData("text/plain", "pozo");
+                  }}
+                  onDragEnd={terminar}
                   titulo={puedoRobar ? "Usar esta carta en una jugada" : undefined}
                 />
               ) : (
@@ -194,6 +256,9 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
               c={c}
               sel={sel.includes(c.id)}
               onClick={() => toggle(c.id)}
+              arrastrable
+              onDragStart={(ev) => empezarMano(ev, c.id)}
+              onDragEnd={terminar}
             />
           ))}
         </div>
