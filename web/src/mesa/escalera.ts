@@ -75,3 +75,9 @@ export function detectarJugada(cartas: Card[]): Play | null {
   const a = armarEscalera(cartas);
   return a ? { kind: "escalera", start: a.start, cards: a.cards.map((c) => c.id) } : null;
 }
+
+const rangoBajo = (c: Card) => (esJoker(c) ? 99 : c.rank);
+export const ordenarPorPalo = (cs: Card[]) =>
+  [...cs].sort((a, b) => (esJoker(a) ? 9 : a.suit) - (esJoker(b) ? 9 : b.suit) || rangoBajo(a) - rangoBajo(b));
+export const ordenarPorNumero = (cs: Card[]) =>
+  [...cs].sort((a, b) => rangoBajo(a) - rangoBajo(b) || a.suit - b.suit);

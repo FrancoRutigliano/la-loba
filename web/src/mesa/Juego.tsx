@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "re
 import type { Card, Meld, Play } from "../protocol/game";
 import type { Estado, ReaccionEnviada } from "../protocol/types";
 import { Carta, Dorso } from "./Carta";
-import { detectarJugada, soparEscalera } from "./escalera";
+import { detectarJugada, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 
 type Send = (type: string, data?: unknown) => void;
 type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" };
@@ -130,6 +130,23 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
     if (a.ids.length !== 1 || a.pozo) return avisar("Al pozo se tira una sola carta.");
     tirar(a.ids[0]);
   };
+  const sobreMano = (ev: DragEvent) => {
+    if (arrastre.current?.de === "mano") ev.preventDefault();
+  };
+  const soltarEnMano = (destino: number | null) => (ev: DragEvent) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const a = arrastre.current;
+    terminar();
+    if (!a || a.de !== "mano") return;
+    setOrden((prev) => {
+      const mov = a.ids.filter((id) => prev.includes(id));
+      const resto = prev.filter((id) => !mov.includes(id));
+      const i = destino === null ? resto.length : resto.indexOf(destino);
+      resto.splice(i < 0 ? resto.length : i, 0, ...mov);
+      return resto;
+    });
+  };
 
   let indicacion = "";
   if (e.fase === "corte") indicacion = meTocaCortar ? "Te toca cortar: hacé clic en el mazo, donde quieras." : `Corta ${nombre(e.corta)}…`;
@@ -247,9 +264,13 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
             <div className="asiento-nombre">{nombre(yo)}</div>
             <div className="asiento-datos">{e.jugadores[yo]?.puntos ?? 0} pts{e.reparte === yo ? " · reparte" : ""}</div>
           </div>
+          <div className="ordenar">
+            <button type="button" onClick={() => setOrden(ordenarPorPalo(mano).map((c) => c.id))}>Por palo</button>
+            <button type="button" onClick={() => setOrden(ordenarPorNumero(mano).map((c) => c.id))}>Por número</button>
+          </div>
         </div>
 
-        <div className="mano">
+        <div className="mano" onDragOver={sobreMano} onDrop={soltarEnMano(null)}>
           {mano.map((c) => (
             <Carta
               key={c.id}
@@ -259,6 +280,8 @@ export default function Juego({ e, send, avisar, conectado }: Props) {
               arrastrable
               onDragStart={(ev) => empezarMano(ev, c.id)}
               onDragEnd={terminar}
+              onDragOver={sobreMano}
+              onDrop={soltarEnMano(c.id)}
             />
           ))}
         </div>
