@@ -1,0 +1,38 @@
+/* El parlantito: arriba a la derecha en todas las pantallas. */
+.control-sonido { position: fixed; top: 10px; right: 16px; z-index: 60; font-family: var(--font-hand); }
+.control-sonido .parlante {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50% 46% 52% 48%;
+  background: var(--chalkboard);
+  border: 2px solid var(--chalkboard-edge);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45);
+}
+.control-sonido .parlante:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+.control-sonido svg { width: 26px; height: 26px; fill: var(--chalk); stroke: var(--chalk); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.control-sonido svg .onda { fill: none; stroke: var(--lamp); stroke-width: 2.2; }
+.sonido-panel {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  width: 230px;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--chalkboard);
+  border: 5px solid var(--chalkboard-edge);
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+  transform: rotate(-0.8deg);
+}
+.sonido-panel label { display: grid; gap: 2px; font-size: 17px; color: var(--chalk); }
+.sonido-panel label.mudo { display: flex; align-items: center; gap: 8px; }
+.sonido-panel input[type="range"] { width: 100%; accent-color: var(--lamp); }
+.sonido-panel input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--lamp); }
+.sonido-panel input:disabled { opacity: 0.4; }
+
+/* En la mesa, la barra le deja lugar al parlantito. */
+.juego .barra { padding-right: 76px; }
