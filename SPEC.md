@@ -42,9 +42,13 @@ Juego de cartas La Loba, web y en línea en tiempo real. Las reglas están en [R
 - Eliminación cuando alguien llega a 100.
 
 ### Sonido
-- **Música de fondo**: guitarra criolla tipo chacarera o zamba, de libre uso (CC0 o Pixabay).
-- **Efectos**: mezclar, tirar la carta, sopar, el aullido al tapar.
-- Volumen de música y de efectos por separado, con botón para silenciar.
+- **Música de fondo**: guitarra criolla y bombo legüero en 6/8 (zamba-chacarera en La menor), generada en el navegador con Web Audio. No hay archivos de audio, así que no hay licencias que cuidar.
+- **Efectos**, también sintetizados:
+  - el juego: mezclar, cortar, repartir, robar, bajar, sopar, tirar, pasar sin tirar, y el aullido al tapar;
+  - festejos: el del corte justo, quedar afuera y ganar la partida;
+  - avisos: cuando te toca, y el tic del reloj en tus últimos 10 segundos.
+- Volumen de música y de efectos por separado, con botón para silenciar (parlantito arriba a la derecha, se guarda en el navegador).
+- El sonido arranca con el primer clic o tecla, como exigen los navegadores.
 
 ### Reacciones
 - "¡Uh!", "¡Qué suerte!", "¡Dale que va!", "¡Te cerré!", un mate (con el sorbo del final) y un aullido.

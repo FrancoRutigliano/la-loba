@@ -6,6 +6,7 @@ import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
 import Planilla from "./Planilla";
+import { esEfecto, sonar } from "../sonido/efectos";
 
 type Send = (type: string, data?: unknown) => void;
 type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" } | { de: "joker"; meld: number; id: number };
@@ -65,7 +66,9 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
 
   // Cada evento del servidor se anima una sola vez; al entrar o reconectar no se repite.
   const ev = e.evento ?? null;
-  const seqVisto = useRef<number>(ev?.seq ?? 0);
+  // El arranque llega justo cuando se monta la mesa: ese sí se escucha (la mezcla y tu turno).
+  const recienArranca = ev?.tipo === "arranco";
+  const seqVisto = useRef<number>(recienArranca ? 0 : (ev?.seq ?? 0));
   const animar = !!ev && ev.seq > seqVisto.current;
 
   useEffect(() => {
@@ -107,6 +110,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     if (!reaccion) return;
     const { asiento, tipo } = reaccion;
     setBurbujas((b) => ({ ...b, [asiento]: REACCIONES[tipo] ?? tipo }));
+    if (esEfecto(tipo)) sonar(tipo);
     setTimeout(() => setBurbujas((b) => {
       const c = { ...b };
       delete c[asiento];
@@ -134,9 +138,19 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
       if (mazo && hasta) nuevos.push({ id: ++idVuelo.current, desde: mazo, hasta, delay });
     };
     switch (ev.tipo) {
+      case "arranco":
+      case "nueva_mano":
+        sonar("mezclar");
+        break;
       case "corte":
         if (mazo) setCorte({ en: mazo, exacto: ev.exacto ?? false, seq: ev.seq });
-        if (ev.exacto) setCartel(`¡${nombre(ev.asiento)} cortó justo! −30`);
+        sonar("corte");
+        // Una de cada dos cartas del reparto suena; todas juntas serían una lluvia.
+        for (let k = 0; k < 9 * reparto.length; k += 2) sonar("repartir", PAUSA_CORTE + k * PASO_REPARTO);
+        if (ev.exacto) {
+          setCartel(`¡${nombre(ev.asiento)} cortó justo! −30`);
+          sonar("festejo", 250);
+        }
         reparto.forEach((s, j) => {
           if (s === yo) return;
           for (let k = 0; k < 9; k++) volar(s, PAUSA_CORTE + (k * reparto.length + j) * PASO_REPARTO);
@@ -145,9 +159,22 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
       case "robo":
       case "tiempo":
         if (ev.asiento !== yo) volar(ev.asiento, 0);
+        sonar("robar");
+        if (ev.tipo === "tiempo") sonar("tirar", 300);
+        break;
+      case "levanto_pozo":
+      case "jugo":
+        sonar(ev.jugada?.kind.startsWith("sope") ? "sopar" : "bajar");
+        break;
+      case "descarto":
+        sonar("tirar");
+        break;
+      case "paso":
+        sonar("pasar");
         break;
       case "tapo":
         setCartel(`¡${nombre(ev.asiento)} tapó el pozo!`);
+        sonar("tapar");
         break;
       case "nueva_mano":
         setCartel(`Mano ${e.mano}`);
@@ -210,6 +237,18 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const actua = e.fase === "corte" ? e.corta : e.turno;
   const pasar = puedoJugar ? detectarJugada(mano) : null;
   const tapado = enFin && e.ganadorMano >= 0 && e.pozo;
+
+  // Avisos para vos: cuando te toca, y el reloj en los últimos segundos.
+  const claveTurno = `${e.mano}/${actua}/${e.fase === "corte"}`;
+  const turnoVisto = useRef(recienArranca ? "" : claveTurno);
+  useEffect(() => {
+    if (turnoVisto.current === claveTurno) return;
+    turnoVisto.current = claveTurno;
+    if (actua === yo && !enFin) sonar("turno", e.fase === "corte" ? 300 : 500);
+  }, [claveTurno, actua, yo, enFin, e.fase]);
+  useEffect(() => {
+    if (actua === yo && !enFin && segs !== null && segs > 0 && segs <= 10) sonar("tic");
+  }, [segs, actua, yo, enFin]);
 
   const limpiar = () => {
     setSel([]);
