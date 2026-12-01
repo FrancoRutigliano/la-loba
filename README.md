@@ -36,4 +36,6 @@ make types
 
 ## Deploy
 
-Railway usa el `Dockerfile` (ver `railway.json`). Es un solo servicio: Go sirve la web compilada y responde `/healthz`.
+Railway usa el `Dockerfile`. Es un solo servicio: Go sirve la web compilada y responde `/healthz`.
+
+La configuración del servicio vive en `.railway/railway.ts` (Infrastructure as Code). Para cambiarla: `npm install` en la raíz, editar el archivo, y después `railway config plan` y `railway config apply`. Para subir una versión: `railway up --detach --service la-loba`.
