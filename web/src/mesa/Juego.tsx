@@ -6,7 +6,7 @@ import { Carta, Dorso } from "./Carta";
 import { detectarJugada, jokerLibre, moverJoker, ordenarPorNumero, ordenarPorPalo, soparEscalera } from "./escalera";
 import FinMano from "./FinMano";
 import Planilla from "./Planilla";
-import { sonar } from "../sonido/efectos";
+import { esEfecto, sonar } from "../sonido/efectos";
 
 type Send = (type: string, data?: unknown) => void;
 type Arrastre = { de: "mano"; ids: number[]; pozo: boolean } | { de: "pozo" } | { de: "joker"; meld: number; id: number };
@@ -110,6 +110,7 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     if (!reaccion) return;
     const { asiento, tipo } = reaccion;
     setBurbujas((b) => ({ ...b, [asiento]: REACCIONES[tipo] ?? tipo }));
+    if (esEfecto(tipo)) sonar(tipo);
     setTimeout(() => setBurbujas((b) => {
       const c = { ...b };
       delete c[asiento];

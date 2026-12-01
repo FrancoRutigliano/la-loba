@@ -11,12 +11,19 @@ export type Efecto =
   | "sopar"
   | "pasar"
   | "tapar"
-  | "festejo";
+  | "festejo"
+  | "uh"
+  | "suerte"
+  | "dale"
+  | "cerre"
+  | "mate"
+  | "aullido";
 
 const azar = (a: number, b: number) => a + Math.random() * (b - a);
 
 // Acordes de guitarra (notas MIDI, de la sexta a la primera cuerda).
 const LA_MAYOR = [45, 52, 57, 61, 64];
+const LA_MENOR = [45, 52, 57, 60, 64];
 const MI_SIETE = [40, 47, 50, 56, 59, 64];
 
 /** Una carta que se desliza sobre el paño. */
@@ -94,6 +101,44 @@ function aullar(m: Motor, t: number, vol = 0.5, tono = 1) {
   soplo(m, m.efectos, { t, dur, vol: vol * 0.08, desde: 1200, q: 0.7, ataque: 0.3 });
 }
 
+/** Un "¡uh!" de la gente: una voz que cae. */
+function uh(m: Motor, t: number, vol = 0.5) {
+  const { ctx } = m;
+  const o = ctx.createOscillator();
+  o.type = "sawtooth";
+  o.frequency.setValueAtTime(240, t);
+  o.frequency.exponentialRampToValueAtTime(150, t + 0.45);
+  const f = ctx.createBiquadFilter();
+  f.type = "bandpass";
+  f.frequency.value = 380;
+  f.Q.value = 4;
+  const f2 = ctx.createBiquadFilter();
+  f2.type = "bandpass";
+  f2.frequency.value = 900;
+  f2.Q.value = 6;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol * 3, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  o.connect(f).connect(g);
+  o.connect(f2).connect(g);
+  g.connect(m.efectos);
+  o.start(t);
+  o.stop(t + 0.55);
+}
+
+/** El sorbo del mate: ruido que sube y burbujea. */
+function mate(m: Motor, t: number, vol = 0.8) {
+  const { gain, filtro } = soplo(m, m.efectos, { t, dur: 0.9, vol, desde: 500, hasta: 1700, q: 3, ataque: 0.08 });
+  // El gorgoteo: la bombilla chupando aire entre la yerba.
+  let x = t + 0.1;
+  while (x < t + 0.8) {
+    gain.gain.setValueAtTime(vol * azar(0.15, 1), x);
+    filtro.Q.setValueAtTime(azar(2, 7), x);
+    x += azar(0.03, 0.07);
+  }
+}
+
 const programas: Record<Efecto, (m: Motor, t: number) => void> = {
   mezclar: (m, t) => {
     const x = hojear(m, t, 26);
@@ -134,6 +179,20 @@ const programas: Record<Efecto, (m: Motor, t: number) => void> = {
     rasguear(m, m.efectos, LA_MAYOR, t + 1.0, 0.4);
     [69, 73, 76, 81].forEach((n, i) => pulsar(m, m.efectos, n, t + 1.2 + i * 0.09, 0.3));
   },
+  uh: (m, t) => uh(m, t, 0.5),
+  suerte: (m, t) => [76, 80, 83, 88].forEach((n, i) => pulsar(m, m.efectos, n, t + i * 0.07, 0.3)),
+  dale: (m, t) => {
+    bombo(m, m.efectos, t, 0.6);
+    bombo(m, m.efectos, t + 0.18, 0.35, true);
+    bombo(m, m.efectos, t + 0.36, 0.6);
+  },
+  cerre: (m, t) => {
+    rasguear(m, m.efectos, LA_MENOR, t, 0.4);
+    bombo(m, m.efectos, t, 0.7);
+    mesa(m, t, 0.6);
+  },
+  mate: (m, t) => mate(m, t),
+  aullido: (m, t) => aullar(m, t, 0.45),
 };
 
 /** Hace sonar un efecto ahora, o dentro de `enMs`. Si el sonido no arrancó, no hace nada. */
@@ -142,3 +201,5 @@ export function sonar(efecto: Efecto, enMs = 0) {
   if (!m) return;
   programas[efecto](m, m.ctx.currentTime + 0.01 + enMs / 1000);
 }
+
+export const esEfecto = (x: string): x is Efecto => Object.hasOwn(programas, x);
