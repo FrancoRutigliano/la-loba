@@ -1,4 +1,6 @@
 import { motion } from "motion/react";
+import { useEffect } from "react";
+import { sonar } from "../sonido/efectos";
 import type { Estado } from "../protocol/types";
 import { ir } from "../nav";
 import { Carta } from "./Carta";
@@ -8,6 +10,14 @@ export default function FinMano({ e, send }: { e: Estado; send: (type: string, d
   const nombre = (i: number) => e.jugadores[i]?.nombre ?? "?";
   const fila = e.planilla[e.planilla.length - 1] ?? [];
   const final = e.fase === "fin_partida";
+  const alguienSale = e.jugadores.some((j, i) => j.afuera && j.puntos - (fila[i] ?? 0) < 100);
+
+  useEffect(() => {
+    if (final) sonar("ganador");
+    else if (alguienSale) sonar("afuera", 400);
+    // Solo al aparecer el cartel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const titulo = final
     ? `¡Ganó ${nombre(e.ganador)}!`
     : e.ganadorMano >= 0
