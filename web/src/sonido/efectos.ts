@@ -12,6 +12,8 @@ export type Efecto =
   | "pasar"
   | "tapar"
   | "festejo"
+  | "turno"
+  | "tic"
   | "uh"
   | "suerte"
   | "dale"
@@ -179,6 +181,11 @@ const programas: Record<Efecto, (m: Motor, t: number) => void> = {
     rasguear(m, m.efectos, LA_MAYOR, t + 1.0, 0.4);
     [69, 73, 76, 81].forEach((n, i) => pulsar(m, m.efectos, n, t + 1.2 + i * 0.09, 0.3));
   },
+  turno: (m, t) => {
+    pulsar(m, m.efectos, 76, t, 0.3);
+    pulsar(m, m.efectos, 81, t + 0.13, 0.32);
+  },
+  tic: (m, t) => golpe(m, m.efectos, t, 1300, 900, 0.04, 0.18, "triangle"),
   uh: (m, t) => uh(m, t, 0.5),
   suerte: (m, t) => [76, 80, 83, 88].forEach((n, i) => pulsar(m, m.efectos, n, t + i * 0.07, 0.3)),
   dale: (m, t) => {

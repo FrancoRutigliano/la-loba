@@ -238,6 +238,18 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
   const pasar = puedoJugar ? detectarJugada(mano) : null;
   const tapado = enFin && e.ganadorMano >= 0 && e.pozo;
 
+  // Avisos para vos: cuando te toca, y el reloj en los últimos segundos.
+  const claveTurno = `${e.mano}/${actua}/${e.fase === "corte"}`;
+  const turnoVisto = useRef(recienArranca ? "" : claveTurno);
+  useEffect(() => {
+    if (turnoVisto.current === claveTurno) return;
+    turnoVisto.current = claveTurno;
+    if (actua === yo && !enFin) sonar("turno", e.fase === "corte" ? 300 : 500);
+  }, [claveTurno, actua, yo, enFin, e.fase]);
+  useEffect(() => {
+    if (actua === yo && !enFin && segs !== null && segs > 0 && segs <= 10) sonar("tic");
+  }, [segs, actua, yo, enFin]);
+
   const limpiar = () => {
     setSel([]);
     setPozoSel(false);
