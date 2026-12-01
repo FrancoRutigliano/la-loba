@@ -1,0 +1,8 @@
+{
+  "name": "la-loba",
+  "private": true,
+  "description": "Infraestructura de Railway (.railway/railway.ts). La app está en web/ y server/.",
+  "devDependencies": {
+    "railway": "^3.20.1"
+  }
+}
