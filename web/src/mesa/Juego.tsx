@@ -139,7 +139,10 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
     };
     switch (ev.tipo) {
       case "arranco":
+        sonar("mezclar");
+        break;
       case "nueva_mano":
+        setCartel(`Mano ${e.mano}`);
         sonar("mezclar");
         break;
       case "corte":
@@ -175,9 +178,6 @@ export default function Juego({ e, send, reaccion, avisar, conectado }: Props) {
       case "tapo":
         setCartel(`¡${nombre(ev.asiento)} tapó el pozo!`);
         sonar("tapar");
-        break;
-      case "nueva_mano":
-        setCartel(`Mano ${e.mano}`);
         break;
     }
     if (nuevos.length) setVuelos((v) => [...v, ...nuevos]);
